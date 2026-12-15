@@ -197,4 +197,46 @@ Route::get('/view-logs', function () {
     return '<h3>Last 100 lines of laravel.log</h3><pre>' . implode('', array_map('htmlspecialchars', $lastLines)) . '</pre>';
 });
 
+// Helper route to test email sending and print SMTP connection/auth errors
+Route::get('/test-email', function () {
+    $to = request('email');
+    $mailer = config('mail.default');
+    $host = config("mail.mailers.{$mailer}.host", 'N/A');
+    $username = config("mail.mailers.{$mailer}.username", 'N/A');
+    $fromAddress = config('mail.from.address', 'N/A');
+
+    if (!$to) {
+        return 'Please provide an email address in the URL query, e.g., /test-email?email=your-email@example.com' .
+               '<br><br><strong>Current Config:</strong>' .
+               '<ul>' .
+               '<li>Active Mailer: ' . htmlspecialchars($mailer) . '</li>' .
+               '<li>Host: ' . htmlspecialchars($host) . '</li>' .
+               '<li>Username: ' . htmlspecialchars($username) . '</li>' .
+               '<li>From Address: ' . htmlspecialchars($fromAddress) . '</li>' .
+               '</ul>';
+    }
+    try {
+        \Illuminate\Support\Facades\Mail::raw('This is a debug test email from ' . config('app.url'), function($message) use ($to) {
+            $message->to($to)->subject('SMTP Debug Test Email');
+        });
+        return '<h3>Email sent successfully!</h3>' .
+               '<ul>' .
+               '<li>Recipient: ' . htmlspecialchars($to) . '</li>' .
+               '<li>Active Mailer: ' . htmlspecialchars($mailer) . '</li>' .
+               '<li>Host: ' . htmlspecialchars($host) . '</li>' .
+               '<li>Username: ' . htmlspecialchars($username) . '</li>' .
+               '<li>From Address: ' . htmlspecialchars($fromAddress) . '</li>' .
+               '</ul>';
+    } catch (\Exception $e) {
+        return '<h3>Failed to send email</h3>' .
+               '<p><strong>Error Message:</strong> ' . htmlspecialchars($e->getMessage()) . '</p>' .
+               '<ul>' .
+               '<li>Active Mailer: ' . htmlspecialchars($mailer) . '</li>' .
+               '<li>Host: ' . htmlspecialchars($host) . '</li>' .
+               '<li>Username: ' . htmlspecialchars($username) . '</li>' .
+               '<li>From Address: ' . htmlspecialchars($fromAddress) . '</li>' .
+               '</ul>';
+    }
+});
+
 require __DIR__.'/auth.php';

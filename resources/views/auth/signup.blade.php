@@ -431,7 +431,7 @@
 
             <div class="my-auto py-5">
                 <h1 class="hero-title">Launch Your Smarter Store Dashboard</h1>
-                <p class="hero-desc">Get access to the most intuitive point-of-sale system built to streamline billing, display orders instantly, and run multi-store operations from a single dashboard.</p>
+                <p class="hero-desc">Get access to the most intuitive point-of-sale system built to streamline billing, display orders instantly, and run store operations from a single dashboard.</p>
                 
                 <ul class="feature-list">
                     <li class="feature-item">
