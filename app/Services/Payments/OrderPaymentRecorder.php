@@ -3,8 +3,11 @@
 namespace App\Services\Payments;
 
 use App\Models\Order;
+use App\Models\OrderEvent;
 use App\Models\Payment;
 use App\Repositories\OrderRepository;
+use App\Services\Orders\OrderStatus;
+use App\Services\Orders\OrderWorkflow;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -16,10 +19,7 @@ use Illuminate\Support\Facades\Log;
  */
 class OrderPaymentRecorder
 {
-    /** Order statuses that move on to the kitchen once paid; later statuses are kept. */
-    private const AWAITING_PAYMENT = ['Pending Payment', 'Payment Failed'];
-
-    public function __construct(private OrderRepository $orders)
+    public function __construct(private OrderRepository $orders, private OrderWorkflow $workflow)
     {
     }
 
@@ -35,11 +35,11 @@ class OrderPaymentRecorder
                 return null;
             }
 
+            $before = $fresh->payment_status;
             $fresh->payment_status = 'Paid';
-            if (in_array($fresh->status, self::AWAITING_PAYMENT, true)) {
-                $fresh->status = 'Preparing';
-            }
             $fresh->save();
+            OrderEvent::log($fresh, 'payment', $before, 'Paid', trim(($payment['method'] ?? '').($fresh->status === OrderStatus::CANCELLED ? ' · the order was already cancelled: refund it' : ''), ' ·') ?: null);
+            $this->workflow->paid($fresh); // an online order now goes to the staff; a served one is done
 
             Payment::updateOrCreate(
                 ['order_id' => $fresh->id],
@@ -63,6 +63,20 @@ class OrderPaymentRecorder
         }
 
         return true;
+    }
+
+    /** Staff correct the payment status by hand: back to Pending, or Refunded. */
+    public function correct(Order $order, string $status): void
+    {
+        DB::transaction(function () use ($order, $status) {
+            $fresh = Order::whereKey($order->getKey())->lockForUpdate()->firstOrFail();
+            if ($fresh->payment_status === $status) {
+                return;
+            }
+            OrderEvent::log($fresh, 'payment', $fresh->payment_status, $status);
+            $fresh->update(['payment_status' => $status]);
+            Payment::where('order_id', $fresh->id)->update(['status' => $status]);
+        });
     }
 
     /** Does the amount the gateway reports match what the order costs? */

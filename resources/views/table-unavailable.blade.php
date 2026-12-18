@@ -15,6 +15,7 @@
     <main>
         <h1>{{ $tenant_info->name ?? '' }}</h1>
         <p>{{ $message }}</p>
+        @isset($link)<p style="margin-top: 20px;"><a href="{{ $link }}" style="color: inherit; font-weight: 600;">Open the menu</a></p>@endisset
     </main>
 </body>
 </html>

@@ -12,6 +12,9 @@ use App\Models\PaymentGateway;
 use App\Models\Tenant;
 
 use App\Repositories\OrderRepository;
+use App\Services\Orders\OrderAccess;
+use App\Services\Orders\OrderStatus;
+use App\Services\Orders\OrderWorkflow;
 
 class PayUController extends Controller
 {
@@ -54,7 +57,14 @@ class PayUController extends Controller
     {
         Log::info("PayU: Initiating payment for Order #$order_number");
 
-        $order = Order::with('customer')->where('order_number', $order_number)->firstOrFail();
+        // The payment form contains the customer's name, e-mail and phone
+        $order = app(OrderAccess::class)->find($order_number);
+        if (! $order) {
+            return CustomerOrderController::unavailable();
+        }
+        if ($order->payment_status === 'Paid' || $order->status === OrderStatus::CANCELLED) {
+            return redirect()->route('home.orderSuccess', $order->order_number); // nothing to pay
+        }
 
         $settings = $this->getSettings();
         $key = $settings['key'];
@@ -72,7 +82,7 @@ class PayUController extends Controller
         if (strlen($firstname) < 2)
             $firstname = "Customer";
 
-        $email = trim($order->customer->email ?? ($order->customer->phone . '@shop.com'));
+        $email = trim($order->customer->email ?? (($order->customer->phone ?? '') . '@shop.com'));
         if (!filter_var($email, FILTER_VALIDATE_EMAIL))
             $email = 'customer@shop.com';
 
@@ -215,6 +225,9 @@ class PayUController extends Controller
                 'response_data' => $data
             ]);
 
+            // Coming back from PayU the browser starts a new session: this one paid the order
+            app(OrderAccess::class)->remember($order);
+
             return redirect()->route('home.orderSuccess', $order->order_number)->with('success', 'Payment Successful!');
         }
         
@@ -304,6 +317,21 @@ class PayUController extends Controller
         return response('Hash Mismatch', 400);
     }
 
+    private function isSignedByPayU(array $data): bool
+    {
+        $settings = $this->getSettings();
+        $parts = [$settings['salt'], $data['status'] ?? ''];
+        for ($i = 10; $i >= 1; $i--) {
+            $parts[] = $data['udf'.$i] ?? '';
+        }
+        foreach (['email', 'firstname', 'productinfo', 'amount', 'txnid', 'key'] as $field) {
+            $parts[] = $data[$field] ?? '';
+        }
+
+        return is_string($data['hash'] ?? null) && $settings['salt']
+            && hash_equals(hash('sha512', implode('|', array_map(fn ($v) => is_scalar($v) ? (string) $v : '', $parts))), strtolower($data['hash']));
+    }
+
     public function failure(Request $request)
     {
         $data = $request->all();
@@ -315,9 +343,13 @@ class PayUController extends Controller
         if ($txnid) {
             $orderNumber = explode('T', $txnid)[0];
             $order = Order::where('order_number', $orderNumber)->first();
-            if ($order && $order->status === 'Pending Payment') {
-                $order->status = 'Payment Failed';
-                $order->save();
+            // Only PayU itself may fail an order: anyone can open this address with an order number
+            $signed = $order && $this->isSignedByPayU($data);
+            if ($signed) {
+                app(OrderAccess::class)->remember($order); // for "Retry payment"
+            }
+            if ($signed && $order->status === OrderStatus::PENDING_PAYMENT) {
+                rescue(fn () => app(OrderWorkflow::class)->move($order, OrderStatus::PAYMENT_FAILED, 'PayU: payment failed', actor: 'System'));
             }
             Log::info("PayU: Payment failed for Order #$orderNumber. TxnID: $txnid");
         }

@@ -22,8 +22,10 @@
 @section('content')
 <div class="kds-filters">
     <button class="kds-filter-btn active" onclick="filterCDS('all', this)">All active</button>
+    <button class="kds-filter-btn" onclick="filterCDS('Pending', this)">New</button>
     <button class="kds-filter-btn" onclick="filterCDS('Ready', this)">Ready to Handover</button>
     <button class="kds-filter-btn" onclick="filterCDS('Preparing', this)">Preparing</button>
+    <button class="kds-filter-btn" onclick="filterCDS('Served', this)">Served, bill open</button>
 </div>
 
 <div class="kds-board" id="cds-board">
@@ -46,7 +48,7 @@
                 </div>
                 <div class="text-end">
                     <span class="order-type-badge {{ $isReady ? 'badge-ready' : 'badge-dinein' }}">
-                        {{ $order->status }}
+                        {{ $order->status === 'Pending' ? 'New' : $order->status_label }}
                     </span>
                     <br>
                     <span class="payment-badge {{ $isPaid ? 'payment-paid' : 'payment-pending' }}">
@@ -57,7 +59,7 @@
 
             <div class="kds-items" style="min-height: 80px;">
                 <div class="fw-bold text-white">{{ $order->customer?->name ?? 'Guest' }}</div>
-                <div class="text-muted small">{{ $order->items_count }} Items | ₹{{ number_format($order->grand_total, 2) }}</div>
+                <div class="text-muted small">{{ (int) $order->items_count }} {{ Str::plural('item', (int) $order->items_count) }} | ₹{{ number_format($order->grand_total, 2) }}</div>
                 @if($order->table_number)
                     <div class="mt-2 text-info fw-bold">Table: {{ $order->table_number }}</div>
                 @endif
@@ -65,20 +67,34 @@
 
             <div class="kds-card-footer gap-2">
                 @if(!$isPaid)
-                    <button class="btn-pay" onclick="updateCDS({{ $order->id }}, {payment_status: 'Paid'}, this)">
+                    @can('payments.collect')
+                    <button class="btn-pay" onclick="updateCDS({{ $order->id }}, 'pay', {}, this)">
                         <i class="fas fa-money-bill me-1"></i> Paid
                     </button>
+                    @endcan
                 @endif
-                <button class="btn-complete" onclick="updateCDS({{ $order->id }}, {status: 'Completed'}, this)">
-                    <i class="fas fa-check-double me-1"></i> Handover
-                </button>
+                @can('orders.update_status')
+                    @if($order->status === 'Pending')
+                        <button class="btn-complete" onclick="updateCDS({{ $order->id }}, 'handover', {status: 'Accepted'}, this)">
+                            <i class="fas fa-check me-1"></i> Accept
+                        </button>
+                    @elseif($order->status !== 'Served')
+                        <button class="btn-complete" onclick="updateCDS({{ $order->id }}, 'handover', {status: 'Served'}, this)">
+                            <i class="fas fa-check-double me-1"></i> {{ ['Dine-in' => 'Served', 'Home Delivery' => 'Out for delivery'][$order->order_type] ?? 'Handover' }}
+                        </button>
+                    @elseif($isPaid)
+                        <button class="btn-complete" onclick="updateCDS({{ $order->id }}, 'handover', {status: 'Completed'}, this)">
+                            <i class="fas fa-check-double me-1"></i> Delivered
+                        </button>
+                    @endif
+                @endcan
             </div>
         </div>
     @empty
         <div class="kds-empty" id="cds-empty-state" style="grid-column: 1/-1;">
             <div class="empty-icon">🛋️</div>
             <h3>Queue is empty!</h3>
-            <p>Ready orders will appear here for handover.</p>
+            <p>New orders and orders ready for handover appear here.</p>
         </div>
     @endforelse
 </div>
@@ -88,11 +104,13 @@
 <script>
     const CSRF = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
     
-    function updateCDS(orderId, data, btn) {
+    // action: 'pay' or 'handover' (with the new status)
+    function updateCDS(orderId, action, data, btn) {
+        const label = btn.innerHTML;
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
 
-        fetch(`/cp/cds/${orderId}/update`, {
+        fetch(`/cp/cds/${action}/${orderId}`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -104,19 +122,16 @@
         .then(r => r.json())
         .then(res => {
             if (res.success) {
-                if (data.status === 'Completed') {
-                    document.getElementById(`cds-card-${orderId}`).remove();
-                    checkEmpty();
-                } else {
-                    // Update payment UI locally
-                    const card = document.getElementById(`cds-card-${orderId}`);
-                    card.setAttribute('data-payment', 'Paid');
-                    const badge = card.querySelector('.payment-badge');
-                    badge.className = 'payment-badge payment-paid';
-                    badge.textContent = 'PAID (' + res.payment_method + ')';
-                    btn.remove(); // Remove "Paid" button
-                }
+                location.reload(); // cards are rendered by the server; the filter is kept below
+            } else {
+                alert(res.message || 'This could not be saved.');
+                location.reload();
             }
+        })
+        .catch(() => {
+            btn.disabled = false;
+            btn.innerHTML = label;
+            alert('No connection. Please try again.');
         });
     }
 
@@ -139,7 +154,12 @@
     // Live sync (shared poller, see public/js/realtime.js). Before, the counter
     // only reloaded when the number of orders grew, so an order marked Ready in
     // the kitchen, paid or cancelled elsewhere did not show here.
+    function showCounts(data) {
+        document.getElementById('kds-preparing-count').textContent = data.preparing_count;
+        document.getElementById('kds-ready-count').textContent = data.ready_count;
+    }
     function syncCDS(data) {
+        showCounts(data);
         const live = new Map(data.orders.map(o => [String(o.id), o]));
         let needsReload = false, removed = 0;
 
@@ -163,6 +183,7 @@
             checkEmpty(); // last card gone: show the empty state once
         }
     }
+    showCounts({ preparing_count: {{ $orders->where('status', 'Preparing')->count() }}, ready_count: {{ $orders->where('status', 'Ready')->count() }} });
     const cdsFeed = AppRealtime.subscribe('cds', { url: @json(route('cds.poll', [], false)), onData: syncCDS });
 
     // Keep the chosen filter across the reloads above

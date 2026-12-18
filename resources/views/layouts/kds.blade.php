@@ -105,6 +105,7 @@
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.06em;
+            white-space: nowrap;
             padding: 3px 9px;
             border-radius: 999px;
         }

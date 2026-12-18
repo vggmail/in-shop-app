@@ -2,40 +2,42 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Order;
+use App\Realtime\Etag;
+use App\Services\Orders\CustomerWindow;
+use App\Services\Orders\InvalidStatusChange;
+use App\Services\Orders\OrderStatus;
+use App\Services\Orders\OrderWorkflow;
+use Illuminate\Http\Request;
 
 class KdsController extends Controller
 {
-    // Statuses that should appear on the KDS
-    private const KDS_STATUSES = ['Preparing', 'Ready'];
-
     /**
-     * Main KDS board view.
+     * Main KDS board view. The cards are drawn in the browser from the same
+     * data the live sync sends, so an order always looks the same.
      */
     public function index()
     {
-        $orders = Order::with(['items.item', 'items.variant', 'items.extras.extra', 'customer'])
-            ->whereIn('status', self::KDS_STATUSES)
-            ->where('status', '!=', 'Pending Payment')
-            ->orderBy('created_at', 'asc')
-            ->get();
-
-        return view('admin.kds.index', compact('orders'));
+        return view('admin.kds.index', ['board' => $this->board()]);
     }
 
     /**
      * AJAX: Update order status from KDS board.
      */
-    public function updateStatus(Request $request, $id)
+    public function updateStatus(Request $request, $id, OrderWorkflow $workflow)
     {
-        $request->validate([
-            'status' => 'required|in:Preparing,Ready,Completed'
-        ]);
+        $data = $request->validate(['status' => 'required|in:Preparing,Ready,Served,Completed']);
 
+        // The kitchen hands over; whether the order is complete depends on the bill.
+        // ("Completed" is what a screen opened before this change still sends.)
+        $to = $data['status'] === OrderStatus::COMPLETED ? OrderStatus::SERVED : $data['status'];
         $order = Order::findOrFail($id);
-        $order->status = $request->status;
-        $order->save();
+
+        try {
+            $workflow->move($order, $to);
+        } catch (InvalidStatusChange $e) {
+            return response()->json(['success' => false, 'status' => $e->from, 'message' => $e->getMessage()], 409);
+        }
 
         return response()->json(['success' => true, 'status' => $order->status]);
     }
@@ -43,58 +45,49 @@ class KdsController extends Controller
     /**
      * AJAX: Poll for new/updated orders (for auto-refresh without full page reload).
      */
-    public function poll(\Illuminate\Http\Request $request)
+    public function poll(Request $request)
     {
         // Cheap fingerprint first: when nothing on this screen changed the
         // screen gets "304 Not Modified" and the orders are not loaded at all.
-        $version = \App\Realtime\Etag::versionOf(
-            Order::whereIn('status', self::KDS_STATUSES)
-                ->where('status', '!=', 'Pending Payment')
-                ->orderBy('id')
-                ->get(['id', 'status', 'payment_status', 'updated_at'])
+        $version = Etag::versionOf(
+            Order::whereIn('status', OrderStatus::IN_KITCHEN)->orderBy('id')->get(['id', 'status', 'payment_status', 'grand_total', 'updated_at'])
         );
 
-        return \App\Realtime\Etag::json($request, $version, fn () => $this->pollPayload());
+        return Etag::json($request, $version, fn () => $this->board());
     }
 
-    private function pollPayload(): array
+    private function board(): array
     {
         $orders = Order::with(['items.item', 'items.variant', 'items.extras.extra', 'customer'])
-            ->whereIn('status', self::KDS_STATUSES)
-            ->where('status', '!=', 'Pending Payment')
-            ->orderBy('created_at', 'asc')
+            ->withExists(['events as is_changed' => fn ($q) => $q->where('type', 'edited')])
+            ->whereIn('status', OrderStatus::IN_KITCHEN)
+            ->orderBy('created_at')->orderBy('id')
             ->get();
 
-        $preparingCount = $orders->where('status', 'Preparing')->count();
-        $readyCount     = $orders->where('status', 'Ready')->count();
-
-        $formatted = $orders->map(function (Order $o) {
-            return [
-                'id'            => $o->id,
-                'order_number'  => $o->order_number,
-                'token_number'  => $o->token_number,
-                'order_type'    => $o->order_type,
-                'table_number'  => $o->table_number,
-                'source'        => $o->source,
-                'note'          => $o->note,
-                'status'        => $o->status,
-                'created_at_ts' => $o->created_at->timestamp,
-                'customer'      => $o->customer?->name,
-                'items'         => $o->items->map(function ($item) {
-                    return [
-                        'quantity' => $item->quantity,
-                        'name'     => $item->display_name,
-                        'variant'  => $item->display_variant,
-                        'extras'   => $item->extra_names ?: null,
-                    ];
-                }),
-            ];
-        });
-
         return [
-            'orders'          => $formatted,
-            'preparing_count' => $preparingCount,
-            'ready_count'     => $readyCount,
+            'orders' => $orders->map(fn (Order $o) => [
+                'id' => $o->id,
+                'order_number' => $o->order_number,
+                'token_number' => $o->token_number,
+                'order_type' => $o->order_type,
+                'table_number' => $o->table_number,
+                'source' => $o->source,
+                'note' => $o->note,
+                'status' => $o->status,
+                'changed' => (bool) $o->is_changed,
+                'seconds_left' => CustomerWindow::secondsLeft($o),
+                'created_at_ts' => $o->created_at->timestamp,
+                'customer' => $o->customer?->name,
+                'items' => $o->items->map(fn ($item) => [
+                    'quantity' => $item->quantity,
+                    'name' => $item->display_name,
+                    'variant' => $item->display_variant ?? $item->display_size,
+                    'extras' => $item->extra_names ?: null,
+                ]),
+            ]),
+            'new_count' => $orders->whereIn('status', [OrderStatus::PENDING, OrderStatus::ACCEPTED])->count(),
+            'preparing_count' => $orders->where('status', OrderStatus::PREPARING)->count(),
+            'ready_count' => $orders->where('status', OrderStatus::READY)->count(),
         ];
     }
 }

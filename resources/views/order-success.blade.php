@@ -1,9 +1,29 @@
+@php
+    use App\Services\Orders\OrderStatus;
+
+    $cafeName = $tenant_info->name ?? config('app.name');
+    $closed = in_array($order->status, OrderStatus::CLOSED, true);
+    $paid = $order->payment_status === 'Paid';
+    $toPayOnline = ! $closed && $order->payment_status === 'Pending' && in_array($order->payment_method, ['UPI', 'PayU', 'Online'], true) && $order->source === 'Online';
+    $upiId = $toPayOnline && $order->payment_method === 'UPI' ? ($tenant_info->upi_id ?? null) : null; // straight to the cafe
+    [$headline, $subline, $icon, $headColor] = match (true) {
+        $order->status === OrderStatus::CANCELLED => ['Order Cancelled', $order->payment_status === 'Refunded' ? 'Your money will be refunded.' : 'This order will not be prepared.', 'fa-times-circle', '#747d8c'],
+        $order->status === OrderStatus::PAYMENT_FAILED => ['Payment Not Received', 'Pay now, or order again.', 'fa-exclamation-circle', '#e67e22'],
+        $toPayOnline => ['Complete Payment', $upiId ? 'Click below to pay via any UPI app.' : 'Your order starts after the payment.', 'fa-wallet', '#3498db'],
+        $order->status === OrderStatus::ACCEPTED => ['Order Accepted!', 'The kitchen will start soon.', 'fa-check-circle', '#10ac84'],
+        $order->status === OrderStatus::PREPARING => ['Being Prepared', 'The kitchen is working on your order.', 'fa-fire', '#e67e22'],
+        $order->status === OrderStatus::READY => ['Order Ready!', $order->order_type === 'Takeaway' ? 'Please collect it at the counter.' : 'It will be with you in a moment.', 'fa-bell', '#10ac84'],
+        $order->status === OrderStatus::SERVED => [$order->order_type === 'Home Delivery' ? 'On Its Way!' : 'Enjoy!', $paid ? 'Thank you for your order.' : 'Please pay at the counter or to our staff.', 'fa-utensils', '#10ac84'],
+        $order->status === OrderStatus::COMPLETED => ['Thank You!', 'Your order is complete.', 'fa-check-circle', '#10ac84'],
+        default => ['Order Received!', 'Waiting for the cafe to accept it.', 'fa-check-circle', '#10ac84'],
+    };
+@endphp
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ ($order->payment_status == 'Pending') ? 'Complete Payment' : 'Order Placed Successfully' }} | Fast Food Hub</title>
+    <title>{{ $headline }} | {{ $cafeName }}</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
@@ -17,9 +37,12 @@
         .dashed-line { border-top: 2px dashed #eee; margin: 20px 0; }
         .item-list { font-size: 14px; margin-bottom: 15px; border-bottom: 1px solid #f1f2f6; padding-bottom: 10px; }
         .item-list:last-child { border-bottom: none; }
+        .qty-btn { width: 32px; height: 32px; border-radius: 50%; border: 1px solid #dfe4ea; background: white; font-weight: 800; line-height: 1; }
+        .qty-btn:disabled { opacity: .4; }
+        .line-removed { opacity: .45; text-decoration: line-through; }
         @media print {
             body { background: white !important; padding: 0 !important; }
-            .btn, a, .action-btns { display: none !important; }
+            .btn, a, .action-btns, .no-print { display: none !important; }
             .success-box { box-shadow: none !important; max-width: 100% !important; border-radius: 0 !important; margin: 0 !important; }
         }
     </style>
@@ -27,10 +50,13 @@
 <body>
 
     <div class="success-box">
-        <div class="success-header {{ ($order->payment_method == 'UPI' && $order->payment_status == 'Pending') ? 'bg-primary' : '' }}" style="{{ ($order->payment_method == 'UPI' && $order->payment_status == 'Pending') ? 'background: #3498db;' : '' }}">
-            <i class="fas {{ ($order->payment_method == 'UPI' && $order->payment_status == 'Pending') ? 'fa-wallet' : 'fa-check-circle' }} check-icon"></i>
-            <h2 class="fw-bold mb-1">{{ ($order->payment_method == 'UPI' && $order->payment_status == 'Pending') ? 'Complete Payment' : 'Order Received!' }}</h2>
-            <p class="mb-0 opacity-75">{{ ($order->payment_method == 'UPI' && $order->payment_status == 'Pending') ? 'Click below to pay via any UPI app.' : 'Your order is being processed.' }}</p>
+        <div class="success-header" style="background: {{ $headColor }};">
+            <i class="fas {{ $icon }} check-icon"></i>
+            <h2 class="fw-bold mb-1">{{ $headline }}</h2>
+            <p class="mb-0 opacity-75">{{ $subline }}</p>
+            @if($order->token_number && ! $closed && ! $toPayOnline)
+                <div class="mt-2 fw-bold">Token #{{ $order->token_number }}</div>
+            @endif
         </div>
         
         <div class="p-4">
@@ -42,7 +68,7 @@
             </div>
             <div class="d-flex justify-content-between mb-2 small">
                 <span class="text-muted">Phone</span>
-                <span class="text-dark fw-bold">{{ $order->customer ? str_repeat('*', strlen($order->customer->phone) - 4) . substr($order->customer->phone, -4) : 'N/A' }}</span>
+                <span class="text-dark fw-bold">{{ $order->customer ? str_repeat('*', max(0, strlen($order->customer->phone) - 4)) . substr($order->customer->phone, -4) : 'N/A' }}</span>
             </div>
             <div class="d-flex justify-content-between mb-2 small">
                 <span class="text-muted">Type</span>
@@ -57,19 +83,32 @@
             <div class="d-flex justify-content-between mb-2 small">
                 <span class="text-muted">Payment</span>
                 <span class="text-dark fw-bold">{{ $order->payment_method }} • 
-                    <span class="{{ $order->payment_status == 'Paid' ? 'text-success' : 'text-warning' }}">{{ $order->payment_status }}</span>
+                    <span class="{{ $order->payment_status == 'Paid' ? 'text-success' : 'text-warning' }}">{{ $closed && ! $paid && $order->payment_status === 'Pending' ? 'Not paid' : $order->payment_status }}</span>
                 </span>
             </div>
 
+            <div id="orderMessage" class="alert py-2 small text-center d-none no-print" role="status"></div>
+
+            @if($secondsLeft > 0)
+            {{-- Only a display: the server decides whether a change is still in time --}}
+            <div id="changeBox" class="alert alert-warning text-center py-2 mt-3 mb-0 no-print">
+                <div class="small fw-bold mb-2">You can {{ $canEdit ? 'change or cancel' : 'cancel' }} this order for <span id="secondsLeft">{{ $secondsLeft }}</span>s</div>
+                <button type="button" id="saveChanges" class="btn btn-sm btn-success rounded-pill px-3 fw-bold d-none">Save Changes</button>
+                <button type="button" id="cancelOrder" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold">Cancel Order</button>
+            </div>
+            @endif
+
             <div class="dashed-line"></div>
             
-            @if($order->payment_method == 'UPI' && $order->payment_status == 'Pending')
+            @if($toPayOnline && ! $upiId || $order->status === OrderStatus::PAYMENT_FAILED)
+                <a href="{{ route('payu.pay', $order->order_number) }}" class="btn btn-primary rounded-pill w-100 py-3 fw-bold mb-4">PAY ₹{{ number_format($order->grand_total, 2) }} NOW</a>
+            @endif
+            @if($upiId)
             <div class="bg-light p-4 rounded-4 text-center mb-4 border border-primary border-opacity-25 payment-preview-box shadow-sm">
                 <h6 class="fw-bold mb-3 text-dark"><i class="fas fa-mobile-alt text-primary me-2"></i>Pay via UPI App</h6>
                 
                 @php
-                    $upiId = $tenant->upi_id ?? 'admin@upi';
-                    $upiName = urlencode($tenant->name ?? 'Fast Food Hub');
+                    $upiName = rawurlencode($cafeName);
                     $baseUpi = "pa=" . $upiId . "&pn=" . $upiName . "&am=" . $order->grand_total . "&tr=" . $order->order_number . "&cu=INR";
                     $upiUrl = "upi://pay?" . $baseUpi;
                 @endphp
@@ -137,8 +176,8 @@
             
             @foreach($order->items as $orderItem)
                 <div class="item-list d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="fw-bold">{{ $orderItem->quantity }}x {{ $orderItem->display_name }} {{ ($size = $orderItem->display_variant ?? $orderItem->display_size) ? '- ' . $size : '' }}</div>
+                    <div data-line="{{ $orderItem->id }}" data-quantity="{{ $orderItem->quantity }}" data-price="{{ $orderItem->price }}">
+                        <div class="fw-bold"><span class="line-quantity">{{ $orderItem->quantity }}</span>x {{ $orderItem->display_name }} {{ ($size = $orderItem->display_variant ?? $orderItem->display_size) ? '- ' . $size : '' }}</div>
                         @if($orderItem->display_variant)
                             <div class="small text-muted mb-1"><i class="fas fa-caret-right me-1"></i>{{ $orderItem->display_variant }}</div>
                         @endif
@@ -149,8 +188,14 @@
                                 @endforeach
                             </div>
                         @endif
+                        @if($canEdit)
+                            <div class="line-controls d-flex align-items-center gap-2 mt-2 no-print">
+                                <button type="button" class="qty-btn" data-step="-1" aria-label="One less {{ $orderItem->display_name }}">−</button>
+                                <button type="button" class="qty-btn" data-step="1" aria-label="One more {{ $orderItem->display_name }}">+</button>
+                            </div>
+                        @endif
                     </div>
-                    <div class="fw-bold text-end">₹{{ number_format($orderItem->total, 2) }}</div>
+                    <div class="fw-bold text-end line-total">₹{{ number_format($orderItem->total, 2) }}</div>
                 </div>
             @endforeach
             
@@ -167,8 +212,8 @@
             </div>
             @endif
             
-            <div class="d-flex justify-content-between mt-3 bg-light p-3 rounded-3">
-                <h5 class="fw-bold mb-0">{{ ($order->payment_method == 'UPI' && $order->payment_status == 'Pending') ? 'Final Amount' : 'Total Paid' }}</h5>
+            <div class="d-flex justify-content-between mt-3 bg-light p-3 rounded-3" id="orderTotal">
+                <h5 class="fw-bold mb-0">{{ $paid ? 'Total Paid' : ($closed ? 'Total' : 'To Pay') }}</h5>
                 <h5 class="fw-bold text-success mb-0">₹{{ number_format($order->grand_total, 2) }}</h5>
             </div>
 
@@ -183,12 +228,111 @@
         </div>
     </div>
 
+    @include('partials.realtime-scripts')
+    <script>
+    (function () {
+        const shown = @json(['order_status' => $order->status, 'payment_status' => $order->payment_status, 'total' => (float) $order->grand_total]);
+        const maxQuantity = {{ \App\Services\Orders\OrderPricer::MAX_QUANTITY }};
+        const message = document.getElementById('orderMessage'), box = document.getElementById('changeBox');
+        let feed = null, busy = false;
+
+        @unless($closed)
+        // Follow the order: the page is drawn again when the kitchen, the counter or a payment changes it
+        feed = AppRealtime.subscribe('order', {
+            url: @json(route('home.checkStatus', $order->order_number)),
+            onData: function (now) {
+                if (!busy && Object.keys(shown).some(key => shown[key] !== now[key])) location.reload();
+            }
+        });
+        @endunless
+        if (!box) return;
+
+        const endsAt = Date.now() + {{ $secondsLeft }} * 1000;
+        const timer = setInterval(function () {
+            const left = Math.ceil((endsAt - Date.now()) / 1000);
+            document.getElementById('secondsLeft').textContent = Math.max(0, left);
+            if (left <= 0 && !busy) close();
+        }, 250);
+
+        function lines() { return [...document.querySelectorAll('[data-line]')]; }
+        function wanted(line) { return parseInt(line.querySelector('.line-quantity').textContent, 10); }
+        function draw(line, quantity) {
+            line.querySelector('.line-quantity').textContent = quantity;
+            line.firstElementChild.classList.toggle('line-removed', quantity === 0);
+            line.parentElement.querySelector('.line-total').textContent = '₹' + (line.dataset.price * quantity).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        function close() {
+            clearInterval(timer);
+            box.remove();
+            document.querySelectorAll('.line-controls').forEach(el => el.remove());
+            lines().forEach(line => draw(line, parseInt(line.dataset.quantity, 10))); // what was not saved is not ordered
+            document.getElementById('orderTotal').style.opacity = '';
+        }
+        function say(text, ok) {
+            message.textContent = text;
+            message.className = 'alert py-2 mt-3 small text-center no-print ' + (ok ? 'alert-success' : 'alert-danger');
+        }
+        function refreshButtons() {
+            const changed = lines().some(line => wanted(line) !== parseInt(line.dataset.quantity, 10));
+            const empty = lines().every(line => wanted(line) === 0);
+            document.getElementById('saveChanges').classList.toggle('d-none', !changed || empty);
+            document.getElementById('orderTotal').style.opacity = changed ? .35 : ''; // the server works out the new total
+            if (empty) say('To remove every item, please cancel the order.', false); else message.classList.add('d-none');
+            lines().forEach(function (line) {
+                const [less, more] = line.querySelectorAll('.qty-btn');
+                if (less) { less.disabled = wanted(line) <= 0; more.disabled = wanted(line) >= maxQuantity; }
+            });
+        }
+        document.addEventListener('click', function (event) {
+            const button = event.target.closest('.qty-btn');
+            if (!button || busy) return;
+            const line = button.closest('[data-line]');
+            draw(line, Math.min(maxQuantity, Math.max(0, wanted(line) + parseInt(button.dataset.step, 10))));
+            refreshButtons();
+        });
+
+        function send(url, body) {
+            busy = true;
+            box.querySelectorAll('button').forEach(button => button.disabled = true);
+            fetch(url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': @json(csrf_token()) },
+                body: JSON.stringify(body)
+            }).then(res => res.json().catch(() => ({})).then(function (data) {
+                if (res.ok && data.status) {
+                    say(data.message, true);
+                    setTimeout(() => location.reload(), 900);
+                    return;
+                }
+                say(data.message || 'Something went wrong. Please ask our staff.', false);
+                if (res.status === 409 || res.status === 419) setTimeout(() => location.reload(), 2500); // out of date
+                else again();
+            })).catch(function () {
+                say('No connection. Please try again.', false);
+                again();
+            });
+        }
+        function again() {
+            busy = false;
+            box.querySelectorAll('button').forEach(button => button.disabled = false);
+        }
+        document.getElementById('saveChanges').addEventListener('click', function () {
+            const items = {};
+            lines().forEach(line => { items[line.dataset.line] = wanted(line); });
+            send(@json(route('home.order.update', $order->order_number)), { items: items });
+        });
+        document.getElementById('cancelOrder').addEventListener('click', function () {
+            if (confirm('Cancel this order?')) send(@json(route('home.order.cancel', $order->order_number)), {});
+        });
+    })();
+    </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script>
         document.addEventListener("DOMContentLoaded", function() {
-            @if($order->payment_method == 'UPI' && $order->payment_status == 'Pending')
-                let upiString = "{{ $upiUrl ?? '' }}";
+            @if($upiId)
+                let upiString = @json($upiUrl);
                 new QRCode(document.getElementById("qrcode"), {
                     text: upiString,
                     width: 180,
@@ -198,30 +342,19 @@
                     correctLevel : QRCode.CorrectLevel.H
                 });
 
-                if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)) {
-                    // Start auto-direct timer or direct immediately
-                    console.log("Redirecting to UPI on mobile...");
+                // Open the UPI app once, not each time this page reloads itself
+                const opened = 'upi-opened-{{ $order->order_number }}';
+                if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) && !sessionStorage.getItem(opened)) {
+                    sessionStorage.setItem(opened, '1');
                     setTimeout(() => {
                         window.location.href = upiString;
                     }, 1000);
                 }
-
-                // Polling for payment status
-                setInterval(function() {
-                    fetch("{{ route('home.checkStatus', $order->order_number) }}")
-                        .then(response => response.json())
-                        .then(data => {
-                            if (data.status && data.payment_status === 'Paid') {
-                                location.reload();
-                            }
-                        })
-                        .catch(err => console.error("Status check failed:", err));
-                }, 5000);
             @endif
         });
 
         function copyUPI() {
-            let upiId = document.getElementById("upi_id_text").innerText;
+            const upiId = document.getElementById("upi_id_text").innerText;
             navigator.clipboard.writeText(upiId).then(() => {
                 alert("UPI ID Copied: " + upiId);
             });

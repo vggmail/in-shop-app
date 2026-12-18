@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Customer extends Model
 {
     use SoftDeletes;
+    protected $hidden = ["pin", "device_token"]; // never in a JSON answer
     protected $fillable = ["name", "phone", "email", "total_orders", "total_spending"];
     public function orders()
     {

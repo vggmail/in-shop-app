@@ -88,6 +88,14 @@ class RouteServiceProvider extends ServiceProvider
             ];
         });
 
+        // A customer following an order (polled every 3-5 seconds); also slows down guessing order numbers
+        RateLimiter::for('customer-order', function (Request $request) {
+            return [
+                Limit::perMinute(60)->by('my-order:'.$request->getHost().'|'.$request->session()->getId()),
+                Limit::perMinute(600)->by('my-order-ip:'.$request->getHost().'|'.$request->ip()),
+            ];
+        });
+
         // Customer phone/PIN/OTP endpoints (the controller also limits per phone number)
         RateLimiter::for('customer-auth', function (Request $request) {
             return Limit::perMinute(30)->by('customer-auth:'.$request->getHost().'|'.$request->ip());

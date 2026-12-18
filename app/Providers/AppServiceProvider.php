@@ -31,8 +31,8 @@ class AppServiceProvider extends ServiceProvider
         Paginator::useBootstrapFive();
 
         view()->composer('layouts.admin', function ($view) {
-            $pendingCount = \App\Models\Order::where('status', '!=', 'Completed')->where('status', '!=', 'Pending Payment')->count();
-            $latest = \App\Models\Order::where('status', '!=', 'Pending Payment')->orderBy('id', 'desc')->first();
+            $pendingCount = \App\Models\Order::openOnline()->count();
+            $latest = \App\Models\Order::where('source', 'Online')->where('status', '!=', 'Pending Payment')->orderBy('id', 'desc')->first();
             $view->with('pending_orders_count', $pendingCount)
                  ->with('latest_order_id', $latest ? $latest->id : 0);
         });

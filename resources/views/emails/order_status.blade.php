@@ -5,11 +5,13 @@ Hello {{ $order->customer->name ?? 'Valued Customer' }},
 
 We wanted to let you know that the status of your order **#{{ $order->order_number }}** has changed.
 
-**New Status:** {{ $order->status }}
+**New Status:** {{ $order->status_label }}
 
-@if($order->status == 'Preparing')
-Your order has been received and we are now preparing it with fresh ingredients. 
-@elseif($order->status == 'On the way')
+@if($order->status == 'Pending')
+We have received your order and will start on it shortly.
+@elseif($order->status == 'Preparing')
+We are now preparing your order with fresh ingredients.
+@elseif($order->status == 'Served')
 Great news! Your delicious meal is out for delivery.
 @elseif($order->status == 'Completed')
 Your order has been successfully delivered. We hope you enjoy it!

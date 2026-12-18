@@ -13,6 +13,7 @@ use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\UserAdminController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\CustomerOrderController;
 use App\Http\Controllers\ModifierGroupController;
 use App\Http\Controllers\PayUController;
 use App\Http\Controllers\CustomerAuthController;
@@ -30,8 +31,11 @@ Route::middleware('host:tenant')->group(function () {
     Route::get('/t/{token}', [TableScanController::class, 'open'])->name('table.scan'); // QR code on a table
     Route::post('/table/leave', [TableScanController::class, 'leave'])->name('table.leave');
     Route::post('/place-order', [HomeController::class, 'placeOrder'])->name('home.store')->middleware('throttle:storefront-orders');
-    Route::get('/order/{order_number}/success', [HomeController::class, 'orderSuccess'])->name('home.orderSuccess');
-    Route::get('/order/{order_number}/check-status', [HomeController::class, 'checkStatus'])->name('home.checkStatus');
+    // The customer's own order (App\Services\Orders\OrderAccess); changes only within 60 seconds
+    Route::get('/order/{order_number}/success', [CustomerOrderController::class, 'show'])->name('home.orderSuccess')->middleware('throttle:customer-order');
+    Route::get('/order/{order_number}/check-status', [CustomerOrderController::class, 'status'])->name('home.checkStatus')->middleware('throttle:customer-order');
+    Route::post('/order/{order_number}/items', [CustomerOrderController::class, 'update'])->name('home.order.update')->middleware('throttle:customer-order');
+    Route::post('/order/{order_number}/cancel', [CustomerOrderController::class, 'cancel'])->name('home.order.cancel')->middleware('throttle:customer-order');
     Route::match(['get', 'post'], '/payu/pay/{order_number}', [PayUController::class, 'pay'])->name('payu.pay')->middleware('throttle:storefront-orders');
     Route::match(['get', 'post'], '/payu/success', [PayUController::class, 'success'])->name('payu.success');
     Route::match(['get', 'post'], '/payu/failure', [PayUController::class, 'failure'])->name('payu.failure');

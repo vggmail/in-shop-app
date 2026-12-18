@@ -15,7 +15,7 @@ class PlaceOrderRequest extends StoreOrderRequest
     public function rules(): array
     {
         $tenant = app()->bound('tenant') ? app('tenant') : Tenant::first();
-        $payu = PaymentGateway::where('gateway_name', 'PayU')->where('is_active', 1)->exists();
+        $payu = PaymentGateway::where('tenant_id', $tenant->id)->where('gateway_name', 'PayU')->where('is_active', 1)->exists();
 
         $rules = [
             'order_type' => ['required', Rule::in($tenant->orderTypes())],

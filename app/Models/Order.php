@@ -16,4 +16,10 @@ class Order extends Model {
     public function table() { return $this->belongsTo(RestaurantTable::class, "table_id")->withTrashed(); }
     public function items() { return $this->hasMany(OrderItem::class); }
     public function payments() { return $this->hasMany(Payment::class); }
+    public function events() { return $this->hasMany(OrderEvent::class)->orderBy("id"); }
+
+    public function getStatusLabelAttribute(): string { return \App\Services\Orders\OrderStatus::label($this->status, $this->order_type); }
+
+    /** Online orders the staff still has to do something for (bell and sidebar badge). */
+    public function scopeOpenOnline($query) { return $query->where("source", "Online")->whereIn("status", \App\Services\Orders\OrderStatus::OPEN); }
 }

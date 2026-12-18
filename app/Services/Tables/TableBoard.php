@@ -12,7 +12,7 @@ class TableBoard
     public const CLOSED = ['Completed', 'Cancelled', 'Delivered', 'Payment Failed'];
 
     /** An online payment nobody finished stops holding the table after this many minutes. */
-    public const UNPAID_HOLD_MINUTES = 30;
+    public const UNPAID_HOLD_MINUTES = \App\Services\Orders\OrderWorkflow::UNPAID_MINUTES;
 
     public static function openOrders()
     {

@@ -18,25 +18,25 @@ class OrderSequence
 {
     public const SCOPE = 'order';
 
+    /** Makes every other order wait until this transaction ends. Returns the last number given out. */
+    public function lock(): int
+    {
+        $this->assertInTransaction();
+        DB::table('order_sequences')->insertOrIgnore(['scope' => self::SCOPE, 'period' => now()->format('Y-m-d'), 'last_value' => 0]);
+
+        return (int) $this->today()->lockForUpdate()->value('last_value');
+    }
+
+    private function today(): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('order_sequences')->where('scope', self::SCOPE)->where('period', now()->format('Y-m-d'));
+    }
+
     /** Lock today's sequence row and return the next order number, e.g. ORD-20261217-0001. */
     public function nextOrderNumber(): string
     {
-        $this->assertInTransaction();
-
-        $today = now()->format('Y-m-d');
-        $table = DB::table('order_sequences');
-
-        $table->insertOrIgnore(['scope' => self::SCOPE, 'period' => $today, 'last_value' => 0]);
-
-        $current = (int) DB::table('order_sequences')
-            ->where('scope', self::SCOPE)->where('period', $today)
-            ->lockForUpdate()
-            ->value('last_value');
-
-        $next = $current + 1;
-        DB::table('order_sequences')
-            ->where('scope', self::SCOPE)->where('period', $today)
-            ->update(['last_value' => $next]);
+        $next = $this->lock() + 1;
+        $this->today()->update(['last_value' => $next]);
 
         return sprintf('ORD-%s-%04d', now()->format('Ymd'), $next);
     }
@@ -49,7 +49,9 @@ class OrderSequence
     {
         $this->assertInTransaction();
 
-        $active = Order::whereNotIn('status', ['Completed', 'Cancelled'])
+        $active = Order::whereNotIn('status', OrderStatus::CLOSED)
+            // A failed payment may still be tried again, but not days later
+            ->where(fn ($q) => $q->where('status', '<>', OrderStatus::PAYMENT_FAILED)->orWhere('created_at', '>=', now()->subDay()))
             ->whereNotNull('token_number')
             ->sharedLock() // read the latest committed rows, not an older snapshot
             ->pluck('token_number')

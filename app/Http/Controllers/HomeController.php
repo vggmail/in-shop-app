@@ -68,6 +68,7 @@ class HomeController extends Controller {
             
             \Illuminate\Support\Facades\Log::info("PlaceOrder: Creating order with method: " . $data["payment_method"]);
             $order = $repo->createOrder($data);
+            app(\App\Services\Orders\OrderAccess::class)->remember($order); // this phone may open it
             \Illuminate\Support\Facades\Log::info("PlaceOrder: Order created successfully. Order #: " . $order->order_number);
             
             if ($order->payment_method == 'UPI' || $order->payment_method == 'PayU' || $order->payment_method == 'Online') {
@@ -124,20 +125,5 @@ class HomeController extends Controller {
             \Illuminate\Support\Facades\Log::error("PlaceOrder Error: " . $e->getMessage() . "\n" . $e->getTraceAsString());
             return $this->sendError($e->getMessage(), 422);
         }
-    }
-
-    public function orderSuccess($order_number) {
-        $order = \App\Models\Order::with('items')->where('order_number', $order_number)->firstOrFail();
-        return view('order-success', compact('order'));
-    }
-
-    public function checkStatus($order_number) {
-        $order = \App\Models\Order::where('order_number', $order_number)->first();
-        if(!$order) return response()->json(['status' => false]);
-        return response()->json([
-            'status' => true,
-            'payment_status' => $order->payment_status,
-            'order_status' => $order->status
-        ]);
     }
 }

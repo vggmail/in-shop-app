@@ -71,7 +71,7 @@ class PaymentRecordingTest extends TestCase
         $this->assertFalse($recorder->markPaid($order, ['method' => 'PayU', 'amount' => 250]));
 
         $this->assertSame('Paid', $order->fresh()->payment_status);
-        $this->assertSame('Preparing', $order->fresh()->status, 'moves to the kitchen once paid');
+        $this->assertSame('Pending', $order->fresh()->status, 'goes to the staff as a new order once paid');
         $this->assertSame(1, Payment::where('order_id', $order->id)->count());
         Mail::assertSent(OrderInvoiceMail::class, 1);
     }

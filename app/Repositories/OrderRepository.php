@@ -6,12 +6,13 @@ use App\Models\OrderItemExtra;
 use App\Models\Payment;
 use App\Models\Customer;
 use App\Models\RestaurantTable;
+use App\Services\Orders\OrderStatus;
 use App\Services\WhatsAppService;
 use DB;
 
 class OrderRepository extends BaseRepository
 {
-    public function __construct(Order $model, private \App\Services\Orders\OrderPricer $pricer)
+    public function __construct(Order $model, private \App\Services\Orders\OrderPricer $pricer, private \App\Services\Orders\OrderStock $stock)
     {
         parent::__construct($model);
     }
@@ -37,6 +38,8 @@ class OrderRepository extends BaseRepository
         $sequence = app(\App\Services\Orders\OrderSequence::class);
         $idempotencyKey = $data["idempotency_key"] ?? null;
         $fingerprint = $idempotencyKey ? \App\Services\Orders\IdempotencyKey::fingerprint($data) : null;
+
+        app(\App\Services\Orders\OrderWorkflow::class)->expireUnpaid(); // frees their stock for this order
 
         DB::beginTransaction();
         try {
@@ -103,7 +106,8 @@ class OrderRepository extends BaseRepository
                 "grand_total" => $quote->total(),
                 "payment_method" => $data["payment_method"],
                 "payment_status" => $data["payment_status"] ?? ($quote->total() > 0 && $data["payment_method"] != "Pending" && !$isOnline ? "Paid" : "Pending"),
-                "status" => ($isOnline && ! $fromStaff) ? "Pending Payment" : "Preparing",
+                // Staff orders go straight to the kitchen; online orders wait to be accepted
+                "status" => $fromStaff ? OrderStatus::PREPARING : ($isOnline ? OrderStatus::PENDING_PAYMENT : OrderStatus::PENDING),
             ]);
             \Illuminate\Support\Facades\Log::info("OrderRepo: Order record created ID: " . $order->id . " Num: " . $orderNum);
 
@@ -126,21 +130,6 @@ class OrderRepository extends BaseRepository
                     "total" => $line["total"]
                 ]);
 
-                // Reduce Stock
-                $item->decrement("stock_quantity", $line["quantity"]);
-
-                // Deduct Ingredients (Recipe)
-                $ingredients = \App\Models\ItemIngredient::where('item_id', $item->id)
-                    ->where(function($q) use ($line) {
-                        $q->whereNull('variant_id')
-                          ->orWhere('variant_id', $line["variant"]?->id);
-                    })->get();
-
-                foreach ($ingredients as $recipe) {
-                    \App\Models\Ingredient::where('id', $recipe->ingredient_id)
-                        ->decrement('stock_quantity', $recipe->quantity * $line["quantity"]);
-                }
-
                 foreach ($line["add_ons"] as $addOn) {
                     OrderItemExtra::create([
                         "order_item_id" => $oi->id,
@@ -150,6 +139,9 @@ class OrderRepository extends BaseRepository
                     ]);
                 }
             }
+
+            $this->stock->take($order); // items and the ingredients of their recipes
+            \App\Models\OrderEvent::log($order, "placed", null, $order->status, $fromStaff ? "At the counter" : "Online menu", $fromStaff ? null : "Customer");
 
             Payment::create([
                 "order_id" => $order->id,

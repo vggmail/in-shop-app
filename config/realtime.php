@@ -16,6 +16,7 @@ return [
         'orders-badge' => (int) env('REALTIME_ORDERS_INTERVAL', 5),
         'kds' => (int) env('REALTIME_KDS_INTERVAL', 5),
         'cds' => (int) env('REALTIME_CDS_INTERVAL', 5),
+        'order' => (int) env('REALTIME_ORDER_INTERVAL', 5), // the customer's own order
         'tables' => (int) env('REALTIME_TABLES_INTERVAL', 5),
     ],
 

@@ -7,8 +7,8 @@
                     <p class="text-muted mb-0" style="font-size: 10px;">{{ $order->created_at->format('d M, h:i A') }}</p>
                 </div>
                 <div class="text-end">
-                    <span class="status-badge {{ $order->status == 'Completed' ? 'bg-success text-white' : ($order->status == 'Cancelled' ? 'bg-danger text-white' : 'bg-warning text-dark') }}">
-                        {{ $order->status }}
+                    <span class="status-badge {{ \App\Services\Orders\OrderStatus::color($order->status) }}">
+                        {{ $order->status_label }}
                     </span>
                 </div>
             </div>
