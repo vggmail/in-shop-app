@@ -1,15 +1,21 @@
 @extends("layouts.admin")
 @section("content")
     <div class="d-flex flex-column flex-md-row justify-content-between mb-3 align-items-md-center gap-3 gap-md-0">
-        <h2>Order Queue</h2>
+        @if($table)
+            <h2>{{ $table->label }} <small class="text-muted fs-6">· {{ $orders->total() }} {{ Str::plural('order', $orders->total()) }}</small>
+                <a href="{{ route('orders.index') }}" class="btn btn-sm btn-light border ms-2">All orders</a></h2>
+        @else
+            <h2>Order Queue</h2>
+        @endif
         <form action="{{ route('orders.index') }}" method="GET" class="d-flex w-100" style="max-width: 400px;">
+            @if($table)<input type="hidden" name="table_id" value="{{ $table->id }}">@endif
             <input type="text" name="customer_search" class="form-control me-2 rounded-pill px-3 shadow-sm border-0"
                 placeholder="Search order, mobile or name..." value="{{ request('customer_search') }}">
             <button type="submit" class="btn btn-primary rounded-circle shadow-sm flex-shrink-0"
                 style="width: 40px; height: 40px; border-radius: 50% !important; display: flex; align-items: center; justify-content: center;"><i
                     class="fas fa-search"></i></button>
             @if(request('customer_search'))
-                <a href="{{ route('orders.index') }}" class="btn btn-danger ms-2 rounded-circle shadow-sm flex-shrink-0"
+                <a href="{{ route('orders.index', array_filter(['table_id' => $table?->id])) }}" class="btn btn-danger ms-2 rounded-circle shadow-sm flex-shrink-0"
                     style="width: 40px; height: 40px; border-radius: 50% !important; display: flex; align-items: center; justify-content: center;"
                     title="Clear Search"><i class="fas fa-times"></i></a>
             @endif
@@ -34,15 +40,15 @@
                         <tr>
                             <td>
                                 @if($o->token_number)
-                                    <span class="badge bg-warning text-dark mb-1" style="font-size: 11px;">Token #{{ $o->token_number }}</span>
+                                    <span class="badge bg-warning text-dark mb-1 fs-xs">Token #{{ $o->token_number }}</span>
                                 @endif
-                                <div class="fw-bold text-primary" style="font-size: 14px;">{{ $o->order_number }}</div>
+                                <div class="fw-bold text-primary fs-base">{{ $o->order_number }}</div>
                                 @if($o->customer)
                                     <div class="small fw-bold text-dark mt-1">{{ Str::limit($o->customer->name, 15) }}</div>
-                                    <div class="small text-muted" style="font-size: 10px;"><i class="fas fa-mobile-alt"></i>
+                                    <div class="small text-muted fs-2xs"><i class="fas fa-mobile-alt"></i>
                                         {{ $o->customer->phone }}</div>
                                 @else
-                                    <div class="small text-muted mt-1" style="font-size: 11px;"><i class="fas fa-user-secret"></i>
+                                    <div class="small text-muted mt-1 fs-xs"><i class="fas fa-user-secret"></i>
                                         Guest</div>
                                 @endif
                             </td>
@@ -52,7 +58,7 @@
                                 @elseif($o->order_type == "Home Delivery")
                                     <span class="badge bg-info text-dark"><i class="fas fa-motorcycle"></i> Home Delivery</span>
                                     @if($o->delivery_address)
-                                        <div class="small text-muted" style="font-size: 11px;" title="{{ $o->delivery_address }}">
+                                        <div class="small text-muted fs-xs" title="{{ $o->delivery_address }}">
                                             {{ Str::limit($o->delivery_address, 20) }}</div>
                                     @endif
                                 @else

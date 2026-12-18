@@ -10,7 +10,7 @@ class PaymentSettingsController extends Controller
 {
     public function index()
     {
-        if (!in_array(auth()->user()->role_id, [1, 2])) {
+        if (!auth()->user()->can('settings.manage')) { // was: role_id in [1, 2], which breaks when role IDs differ per database
             abort(403, "Unauthorized access. Only Admins can modify payment settings.");
         }
 
@@ -33,7 +33,7 @@ class PaymentSettingsController extends Controller
 
     public function update(Request $request)
     {
-        if (!in_array(auth()->user()->role_id, [1, 2])) {
+        if (!auth()->user()->can('settings.manage')) { // was: role_id in [1, 2], which breaks when role IDs differ per database
             abort(403, "Unauthorized access. Only Admins can modify payment settings.");
         }
 

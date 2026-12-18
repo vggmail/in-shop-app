@@ -43,7 +43,21 @@ class KdsController extends Controller
     /**
      * AJAX: Poll for new/updated orders (for auto-refresh without full page reload).
      */
-    public function poll()
+    public function poll(\Illuminate\Http\Request $request)
+    {
+        // Cheap fingerprint first: when nothing on this screen changed the
+        // screen gets "304 Not Modified" and the orders are not loaded at all.
+        $version = \App\Realtime\Etag::versionOf(
+            Order::whereIn('status', self::KDS_STATUSES)
+                ->where('status', '!=', 'Pending Payment')
+                ->orderBy('id')
+                ->get(['id', 'status', 'payment_status', 'updated_at'])
+        );
+
+        return \App\Realtime\Etag::json($request, $version, fn () => $this->pollPayload());
+    }
+
+    private function pollPayload(): array
     {
         $orders = Order::with(['items.item', 'items.variant', 'items.extras.extra', 'customer'])
             ->whereIn('status', self::KDS_STATUSES)
@@ -69,20 +83,18 @@ class KdsController extends Controller
                 'items'         => $o->items->map(function ($item) {
                     return [
                         'quantity' => $item->quantity,
-                        'name'     => $item->item?->name ?? 'Item #' . $item->item_id,
-                        'variant'  => $item->variant?->name ?? null,
-                        'extras'   => $item->extras->count() > 0
-                            ? $item->extras->map(fn($e) => $e->extra?->name ?? 'Extra')->join(', ')
-                            : null,
+                        'name'     => $item->display_name,
+                        'variant'  => $item->display_variant,
+                        'extras'   => $item->extra_names ?: null,
                     ];
                 }),
             ];
         });
 
-        return response()->json([
+        return [
             'orders'          => $formatted,
             'preparing_count' => $preparingCount,
             'ready_count'     => $readyCount,
-        ]);
+        ];
     }
 }

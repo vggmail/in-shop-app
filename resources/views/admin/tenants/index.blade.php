@@ -72,16 +72,16 @@
                                 @endif
                                 
                                 @if($t->disable_home_page)
-                                    <div class="mt-1"><span class="badge bg-warning-subtle text-dark border border-warning border-opacity-25 px-2 py-1 rounded-pill" style="font-size: 0.65rem;">Storefront Disabled</span></div>
+                                    <div class="mt-1"><span class="badge bg-warning-subtle text-dark border border-warning border-opacity-25 px-2 py-1 rounded-pill fs-2xs">Storefront Disabled</span></div>
                                 @endif
                             </td>
                             <td>
                                 @if($tab === 'archived')
                                     <div class="small text-danger fw-bold">{{ $t->deleted_at->format('d M Y') }}</div>
-                                    <div class="text-muted small" style="font-size: 0.7rem;">{{ $t->deleted_at->diffForHumans() }}</div>
+                                    <div class="text-muted small fs-xs">{{ $t->deleted_at->diffForHumans() }}</div>
                                 @else
                                     <div class="small text-dark">{{ $t->created_at->format('d M Y') }}</div>
-                                    <div class="text-muted small" style="font-size: 0.7rem;">{{ $t->created_at->diffForHumans() }}</div>
+                                    <div class="text-muted small fs-xs">{{ $t->created_at->diffForHumans() }}</div>
                                 @endif
                             </td>
                             <td class="px-4 text-end">

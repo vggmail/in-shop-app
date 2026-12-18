@@ -138,14 +138,14 @@
             @foreach($order->items as $orderItem)
                 <div class="item-list d-flex justify-content-between align-items-start">
                     <div>
-                        <div class="fw-bold">{{ $orderItem->quantity }}x {{ $orderItem->item->name ?? 'Deleted Item' }} {{ $orderItem->variant ? '- ' . $orderItem->variant->name : ($orderItem->item && $orderItem->item->default_size ? '- ' . $orderItem->item->default_size : '') }}</div>
-                        @if($orderItem->variant)
-                            <div class="small text-muted mb-1"><i class="fas fa-caret-right me-1"></i>{{ $orderItem->variant->name ?? 'Default' }}</div>
+                        <div class="fw-bold">{{ $orderItem->quantity }}x {{ $orderItem->display_name }} {{ ($size = $orderItem->display_variant ?? $orderItem->display_size) ? '- ' . $size : '' }}</div>
+                        @if($orderItem->display_variant)
+                            <div class="small text-muted mb-1"><i class="fas fa-caret-right me-1"></i>{{ $orderItem->display_variant }}</div>
                         @endif
                         @if($orderItem->extras->count() > 0)
                             <div class="small text-success"><i class="fas fa-plus me-1"></i>
                                 @foreach($orderItem->extras as $ext)
-                                    {{ $ext->extra->name ?? 'Extra' }}@if(!$loop->last), @endif
+                                    {{ $ext->display_name }}@if(!$loop->last), @endif
                                 @endforeach
                             </div>
                         @endif

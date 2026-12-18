@@ -3,9 +3,7 @@
 @section("styles")
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
-    .stat-card { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); border-radius: 20px; border: 1px solid rgba(0,0,0,0.04); }
-    .stat-card:hover { transform: translateY(-5px); box-shadow: 0 15px 35px rgba(0,0,0,0.06) !important; }
-    .icon-wrapper { width: 52px; height: 52px; border-radius: 16px; display: flex; align-items: center; justify-content: center; }
+    /* .stat-card, .stat-icon, .stat-label, .stat-value: shared, in public/css/theme.css */
     .bg-gradient-primary { background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); }
     .bg-gradient-success { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
     .bg-gradient-danger { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); }
@@ -32,59 +30,51 @@
     </div>
 </div>
 
-<div class="row g-4 mb-4">
+<div class="row g-3 mb-4">
     <!-- Stat 1 -->
     <div class="col-md-3">
-        <div class="card bg-white stat-card h-100 p-4 shadow-sm">
-            <div class="d-flex justify-content-between mb-3">
-                <div class="icon-wrapper shadow-sm bg-gradient-success text-white">
-                    <i class="fas fa-coins fa-lg"></i>
-                </div>
+        <div class="card stat-card stat-card--kpi h-100 shadow-sm">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div class="stat-icon bg-gradient-success text-white"><i class="fas fa-coins"></i></div>
             </div>
-            <p class="text-muted text-uppercase fw-bold small mb-1 tracking-wider opacity-75">Gross Revenue</p>
-            <h3 class="fw-800 text-dark mb-0">&#8377;{{ number_format($grossSales, 2) }}</h3>
+            <div class="stat-label">Gross Revenue</div>
+            <h3 class="stat-value">&#8377;{{ number_format($grossSales, 2) }}</h3>
         </div>
     </div>
 
     <!-- Stat 2 -->
     <div class="col-md-3">
-        <div class="card bg-white stat-card h-100 p-4 shadow-sm">
-            <div class="d-flex justify-content-between mb-3">
-                <div class="icon-wrapper shadow-sm bg-gradient-danger text-white">
-                    <i class="fas fa-file-invoice-dollar fa-lg"></i>
-                </div>
+        <div class="card stat-card stat-card--kpi h-100 shadow-sm">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div class="stat-icon bg-gradient-danger text-white"><i class="fas fa-file-invoice-dollar"></i></div>
             </div>
-            <p class="text-muted text-uppercase fw-bold small mb-1 tracking-wider opacity-75">Total Expenses</p>
-            <h3 class="fw-800 text-dark mb-0">&#8377;{{ number_format($totalExpenses, 2) }}</h3>
+            <div class="stat-label">Total Expenses</div>
+            <h3 class="stat-value">&#8377;{{ number_format($totalExpenses, 2) }}</h3>
         </div>
     </div>
 
     <!-- Stat 3 -->
     <div class="col-md-3">
-        <div class="card bg-white stat-card h-100 p-4 shadow-sm">
-            <div class="d-flex justify-content-between mb-3">
-                <div class="icon-wrapper shadow-sm bg-gradient-primary text-white">
-                    <i class="fas fa-chart-line fa-lg"></i>
-                </div>
-                <span class="badge bg-success-subtle text-success border border-success border-opacity-25 rounded-pill px-3 py-1 fw-bold fs-xs align-self-start">Margin: {{ $grossSales > 0 ? round((($grossSales - $totalExpenses) / $grossSales) * 100) : 0 }}%</span>
+        <div class="card stat-card stat-card--kpi h-100 shadow-sm">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div class="stat-icon bg-gradient-primary text-white"><i class="fas fa-chart-line"></i></div>
+                <span class="badge bg-success-subtle text-success border border-success border-opacity-25 rounded-pill px-2 py-1 fw-bold fs-2xs">Margin: {{ $grossSales > 0 ? round((($grossSales - $totalExpenses) / $grossSales) * 100) : 0 }}%</span>
             </div>
-            <p class="text-muted text-uppercase fw-bold small mb-1 tracking-wider opacity-75">Net Profit</p>
-            <h3 class="fw-800 text-dark mb-0">&#8377;{{ number_format($netProfit, 2) }}</h3>
+            <div class="stat-label">Net Profit</div>
+            <h3 class="stat-value">&#8377;{{ number_format($netProfit, 2) }}</h3>
         </div>
     </div>
 
     <!-- Stat 4 -->
     <div class="col-md-3">
-        <div class="card bg-white stat-card h-100 p-4 shadow-sm">
-            <div class="d-flex justify-content-between mb-3">
-                <div class="icon-wrapper shadow-sm bg-gradient-info text-white">
-                    <i class="fas fa-shopping-bag fa-lg"></i>
-                </div>
+        <div class="card stat-card stat-card--kpi h-100 shadow-sm">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div class="stat-icon bg-gradient-info text-white"><i class="fas fa-shopping-bag"></i></div>
             </div>
-            <p class="text-muted text-uppercase fw-bold small mb-1 tracking-wider opacity-75">Total Orders</p>
-            <h3 class="fw-800 text-dark mb-0">{{ number_format($orderCount) }}</h3>
+            <div class="stat-label">Total Orders</div>
+            <h3 class="stat-value">{{ number_format($orderCount) }}</h3>
             @if($orderCount > 0)
-            <p class="small text-muted mb-0 mt-2">Avg. Ticket: <span class="fw-bold text-dark">&#8377;{{ number_format($grossSales / $orderCount, 2) }}</span></p>
+            <p class="stat-meta mb-0 mt-1">Avg. Ticket: <span class="fw-bold text-dark">&#8377;{{ number_format($grossSales / $orderCount, 2) }}</span></p>
             @endif
         </div>
     </div>

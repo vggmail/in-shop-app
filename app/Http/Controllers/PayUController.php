@@ -190,26 +190,22 @@ class PayUController extends Controller
                 return redirect()->route('home')->with('error', 'Order not found.');
             }
 
-            $order->payment_status = 'Paid';
-            $order->status = 'Preparing';
-            $order->save();
+            if (! \App\Services\Payments\OrderPaymentRecorder::amountMatches($order, $amount)) {
+                Log::error("PayU: amount mismatch for Order #$orderNumber. Paid: $amount, order total: " . $order->grand_total);
+                PaymentAttempt::where('txnid', $txnid)->update(['status' => 'Amount Mismatch', 'response_data' => $data]);
 
-            Payment::updateOrCreate(
-                ['order_id' => $order->id],
-                [
-                    'method' => 'PayU',
-                    'amount' => $amount,
-                    'date' => date('Y-m-d'),
-                    'status' => 'Paid',
-                    'transaction_id' => $data['mihpayid'] ?? $txnid
-                ]
-            );
+                return redirect()->route('home')->with('error', 'Payment amount did not match the order. Please contact the store.');
+            }
 
-            Log::info("PayU: Order #$orderNumber marked as Paid. Transaction ID: " . ($data['mihpayid'] ?? $txnid));
-            
-            // Send Invoice Email
-            $this->orderRepo->sendInvoiceEmail($order);
-            $this->orderRepo->sendOrderWhatsAppNotification($order);
+            // Marks it paid once: a refreshed success page or the webhook arriving
+            // first does not reset the order or send the invoice again.
+            $recorded = app(\App\Services\Payments\OrderPaymentRecorder::class)->markPaid($order, [
+                'method' => 'PayU',
+                'amount' => $amount,
+                'transaction_id' => $data['mihpayid'] ?? $txnid,
+            ]);
+
+            Log::info("PayU: Order #$orderNumber " . ($recorded ? "marked as Paid" : "was already Paid") . ". Transaction ID: " . ($data['mihpayid'] ?? $txnid));
             
             // Log Attempt as Success
             PaymentAttempt::where('txnid', $txnid)->update([
@@ -275,21 +271,18 @@ class PayUController extends Controller
             $orderNumber = explode('T', (string) $txnid)[0];
             $order = Order::where('order_number', $orderNumber)->first();
 
-            if ($order && $order->payment_status !== 'Paid') {
-                $order->payment_status = 'Paid';
-                $order->status = 'Preparing';
-                $order->save();
+            if ($order && ! \App\Services\Payments\OrderPaymentRecorder::amountMatches($order, $amount)) {
+                Log::error("PayU S2S: amount mismatch for Order #$orderNumber. Paid: $amount, order total: " . $order->grand_total);
+                PaymentAttempt::where('txnid', $txnid)->update(['status' => 'Amount Mismatch (S2S)', 'response_data' => $data]);
 
-                Payment::updateOrCreate(
-                    ['order_id' => $order->id],
-                    [
-                        'method' => 'PayU',
-                        'amount' => $amount,
-                        'date' => date('Y-m-d'),
-                        'status' => 'Paid',
-                        'transaction_id' => $data['mihpayid'] ?? $txnid
-                    ]
-                );
+                return response('OK', 200);
+            }
+
+            if ($order && app(\App\Services\Payments\OrderPaymentRecorder::class)->markPaid($order, [
+                'method' => 'PayU',
+                'amount' => $amount,
+                'transaction_id' => $data['mihpayid'] ?? $txnid,
+            ], notify: false)) {
                 
                 PaymentAttempt::where('txnid', $txnid)->update([
                     'status' => 'Success (S2S)',
@@ -299,8 +292,8 @@ class PayUController extends Controller
                 ]);
                 
                 Log::info("PayU S2S: Order #$orderNumber marked as Paid via Webhook.");
-                
-                // Send Invoice Email
+
+                // Send Invoice Email (only the call that recorded the payment gets here)
                 $this->orderRepo->sendInvoiceEmail($order);
                 $this->orderRepo->sendOrderWhatsAppNotification($order);
             }

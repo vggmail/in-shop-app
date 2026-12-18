@@ -6,294 +6,399 @@
     <title>@yield('page_title', 'Admin Panel') - {{ (app()->bound('tenant') ? app('tenant')->name : null) ?? 'Restaurant POS' }}</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    @include('partials.theme-head')
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        :root { 
-            --primary-dark: #1e293b; 
-            --accent-color: #ff4757; 
-            --text-main: #334155;
-            --text-muted: #64748b;
-            --bg-body: #f8fafc;
+        /* Legacy names, kept for pages that use them; values come from public/css/theme.css */
+        :root, [data-bs-theme] {
+            --primary-dark: var(--app-text-1);
+            --accent-color: var(--app-primary);
+            --text-main: var(--app-text-2);
+            --text-muted: var(--app-text-3);
+            --bg-body: var(--app-bg);
         }
         body { 
             background-color: var(--bg-body); 
             font-family: 'Inter', sans-serif; 
             color: var(--text-main);
-            font-size: 0.85rem;
+            font-size: var(--fs-base);
             -webkit-font-smoothing: antialiased;
             letter-spacing: -0.01em;
         }
         h1, h2, h3, h4, h5, h6 { 
             font-weight: 700; 
-            color: #1e293b; 
+            color: var(--app-text-1); 
             letter-spacing: -0.025em; 
         }
-        h2 { font-size: 1.35rem; }
-        h4 { font-size: 1.1rem; }
-        h5 { font-size: 1rem; }
+        /* Heading scale: tokens live in public/css/theme.css */
+        h1 { font-size: var(--fs-5xl); }
+        h2 { font-size: var(--fs-4xl); }
+        h3 { font-size: var(--fs-3xl); }
+        h4 { font-size: var(--fs-2xl); }
+        h5 { font-size: var(--fs-xl); }
+        h6 { font-size: var(--fs-lg); }
         
-        .sidebar { width: 220px; min-width: 220px; height: 100vh; background-color: var(--primary-dark); color: #cbd5e1; box-shadow: 4px 0 10px rgba(0,0,0,0.05); position: sticky; top: 0; overflow-y: auto; z-index: 1000; transition: all 0.3s; }
-        .sidebar.collapsed { width: 80px; min-width: 80px; }
-        .sidebar.collapsed h5, 
-        .sidebar.collapsed span, 
-        .sidebar.collapsed .sidebar-item-text { 
-            display: none !important; 
+        /* ---------------------------------------------------------------
+           Sidebar (layouts/admin). Markup: components/sidebar/*.blade.php
+           --------------------------------------------------------------- */
+        :root, [data-bs-theme] {
+            --sb-w: 252px;
+            --sb-w-collapsed: 72px;
+            --sb-bg: var(--app-sidebar-bg);
+            --sb-border: var(--app-sidebar-border);
+            --sb-text: var(--app-sidebar-text);
+            --sb-text-strong: var(--app-sidebar-text-strong);
+            --sb-muted: var(--app-sidebar-muted);
+            --sb-hover: var(--app-sidebar-hover);
+            --sb-active-bg: var(--app-sidebar-active);
+            --sb-accent: var(--app-primary);
+            --sb-focus: #93c5fd;
+            --sb-speed: 180ms;
         }
-        .sidebar.collapsed .mt-auto button { 
-            width: 40px !important; 
-            margin: 0 auto; 
-            padding: 10px 0 !important; 
-            text-align: center !important; 
-            display: block !important;
+        .sidebar {
+            width: var(--sb-w); min-width: var(--sb-w); height: 100vh; height: 100dvh;
+            position: sticky; top: 0; z-index: 1000;
+            display: flex; flex-direction: column;
+            background: var(--sb-bg); color: var(--sb-text);
+            border-right: 1px solid var(--sb-border);
         }
-        .sidebar.collapsed .mt-auto button span { display: none !important; }
-        .sidebar.collapsed .mt-auto button i { margin: 0 !important; }
-        .sidebar.collapsed a { justify-content: center; padding: 12px; margin: 4px 10px; }
-        .sidebar.collapsed a i { margin: 0; font-size: 1.1rem; width: auto; }
-        .sidebar.collapsed .px-3.py-3.d-flex { justify-content: center !important; }
-        .sidebar.collapsed .px-3.py-3.d-flex .me-2 { margin: 0 !important; }
-        .sidebar.collapsed .mt-auto { padding: 10px !important; }
+        .sidebar.sb-ready { transition: width var(--sb-speed) ease, min-width var(--sb-speed) ease, transform var(--sb-speed) ease; }
+        .main-content { min-width: 0; }
 
-        @media (max-width: 991.98px) {
-            .sidebar { position: fixed; left: -220px; width: 220px; }
-            .sidebar.active-mobile { left: 0; z-index: 1050; }
-            .sidebar.collapsed { width: 220px; min-width: 220px; } /* Reset on mobile if manually collapsed on desktop */
-            .sidebar.collapsed h5, .sidebar.collapsed span, .sidebar.collapsed .mt-auto button span { display: inline-block !important; }
-            .sidebar-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1040; }
-            .sidebar-overlay.show { display: block; }
+        /* Brand */
+        .sb-brand { display: flex; align-items: center; gap: 8px; padding: 14px 12px 14px 14px; min-height: 68px; border-bottom: 1px solid var(--sb-border); }
+        .sb-brand-link { display: flex; align-items: center; gap: 11px; flex: 1; min-width: 0; color: inherit; text-decoration: none; border-radius: 8px; padding: 2px; }
+        .sb-logo { width: 36px; height: 36px; min-width: 36px; border-radius: 9px; object-fit: cover; background: #1e293b; }
+        .sb-logo--initial { display: flex; align-items: center; justify-content: center; background: var(--sb-accent); color: #fff; font-weight: 700; font-size: var(--fs-lg); }
+        .sb-brand-text { display: flex; flex-direction: column; min-width: 0; }
+        .sb-brand-name { color: #f8fafc; font-weight: 600; font-size: var(--fs-base); line-height: 1.3; letter-spacing: -0.01em;
+            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+        .sb-brand-sub { color: var(--sb-muted); font-size: var(--fs-xs); line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .sb-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0;
+            border: 1px solid var(--sb-border); border-radius: 8px; background: transparent; color: var(--sb-text);
+            transition: background-color var(--sb-speed) ease, color var(--sb-speed) ease; }
+        .sb-icon-btn:hover { background: var(--sb-hover); color: #fff; }
+
+        /* Scrollable navigation */
+        .sb-nav { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 6px 10px 14px; overscroll-behavior: contain;
+            scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, 0.25) transparent; }
+        .sb-nav::-webkit-scrollbar { width: 6px; }
+        .sb-nav::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 3px; }
+        .sb-section { margin-top: 10px; }
+        .sb-section-label { padding: 8px 10px 6px; font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sb-muted); white-space: nowrap; }
+
+        /* Items */
+        .sb-link { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: 40px; margin: 1px 0; padding: 0 10px;
+            border: 0; border-radius: 8px; background: transparent; color: var(--sb-text);
+            font: inherit; font-size: var(--fs-md); font-weight: 500; line-height: 1; text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer;
+            transition: background-color var(--sb-speed) ease, color var(--sb-speed) ease; }
+        .sb-link:hover { background: var(--sb-hover); color: var(--sb-text-strong); }
+        .sb-link.active { background: var(--sb-active-bg); color: #fff; }
+        .sb-link.active::before { content: ""; position: absolute; left: -10px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--sb-accent); }
+        .sb-link.active .sb-icon { color: var(--sb-accent); }
+        .sb-icon { width: 20px; min-width: 20px; font-size: var(--fs-xl); text-align: center; color: inherit; }
+        .sb-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        .sb-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 18px; padding: 0 6px; flex-shrink: 0;
+            border-radius: 9px; background: var(--sb-accent); color: #fff; font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
+        .sb-dot { width: 7px; height: 7px; flex-shrink: 0; border-radius: 50%; }
+        .sb-dot--green { background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.16); }
+        .sb-dot--blue { background: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18); }
+        .sb-ext { font-size: var(--fs-2xs); opacity: 0.4; flex-shrink: 0; transition: opacity var(--sb-speed) ease; }
+        .sb-link:hover .sb-ext, .sb-link:focus-visible .sb-ext { opacity: 0.8; }
+        .sb-chevron { font-size: var(--fs-2xs); color: var(--sb-muted); flex-shrink: 0; transition: transform var(--sb-speed) ease; }
+        .sb-toggle[aria-expanded="true"] { color: var(--sb-text-strong); }
+        .sb-toggle[aria-expanded="true"] .sb-chevron { transform: rotate(180deg); }
+        .sb-toggle.has-active { color: var(--sb-text-strong); }
+        .sb-toggle.has-active .sb-icon { color: var(--sb-accent); }
+
+        /* Sub items */
+        .sb-sub.collapsing { transition: height var(--sb-speed) ease; }
+        .sb-sub-inner { margin: 2px 0 6px 19px; padding-left: 12px; border-left: 1px solid var(--sb-border); }
+        .sb-sublink { position: relative; display: flex; align-items: center; height: 34px; margin: 1px 0; padding: 0 10px; border-radius: 6px;
+            color: var(--sb-text); font-size: var(--fs-md); font-weight: 500; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            transition: background-color var(--sb-speed) ease, color var(--sb-speed) ease; }
+        .sb-sublink:hover { background: var(--sb-hover); color: var(--sb-text-strong); }
+        .sb-sublink.active { background: var(--sb-active-bg); color: #fff; font-weight: 600; }
+        .sb-sublink.active::before { content: ""; position: absolute; left: -13px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--sb-accent); }
+
+        /* Footer */
+        .sb-footer { padding: 8px 10px 10px; border-top: 1px solid var(--sb-border); }
+
+        /* Keyboard focus */
+        .sb-link:focus-visible, .sb-sublink:focus-visible, .sb-icon-btn:focus-visible, .sb-brand-link:focus-visible {
+            outline: 2px solid var(--sb-focus); outline-offset: -2px; }
+
+        /* Collapsed: icons only (desktop) */
+        @media (min-width: 992px) {
+            .sidebar.collapsed { width: var(--sb-w-collapsed); min-width: var(--sb-w-collapsed); }
+            .sidebar.collapsed .sb-brand { justify-content: center; padding: 14px 8px; }
+            .sidebar.collapsed .sb-brand-text,
+            .sidebar.collapsed .sb-label,
+            .sidebar.collapsed .sb-chevron,
+            .sidebar.collapsed .sb-ext { display: none; }
+            .sidebar.collapsed .sb-brand-link { flex: 0 0 auto; }
+            .sidebar.collapsed .sb-section { margin-top: 6px; }
+            .sidebar.collapsed .sb-section-label { height: 1px; padding: 0; margin: 8px 10px; overflow: hidden; font-size: 0; background: var(--sb-border); }
+            .sidebar.collapsed .sb-link { justify-content: center; gap: 0; padding: 0; }
+            .sidebar.collapsed .sb-sub { display: none !important; }
+            .sidebar.collapsed .sb-toggle.has-active { background: var(--sb-active-bg); color: #fff; }
+            .sidebar.collapsed .sb-badge { position: absolute; top: 3px; right: 6px; min-width: 16px; height: 16px; padding: 0 4px; font-size: var(--fs-2xs); }
+            .sidebar.collapsed .sb-dot { position: absolute; top: 9px; right: 13px; }
+            .sidebar.collapsed .sb-collapse-btn .sb-icon { transform: rotate(180deg); }
         }
-        .sidebar a { color: #94a3b8; text-decoration: none; display: flex; align-items: center; padding: 10px 18px; font-weight: 500; transition: all 0.3s; border-radius: 10px; margin: 4px 15px; font-size: 0.825rem; }
-        .sidebar a:hover, .sidebar a.active { background-color: rgba(255,255,255,0.1); color: #fff; transform: translateX(3px); }
-        .sidebar a i { width: 20px; font-size: 0.9rem; }
-        .sidebar .active { background-color: var(--accent-color) !important; color: white !important; box-shadow: 0 4px 12px rgba(255, 71, 87, 0.2); }
+
+        /* Mobile / tablet: off-canvas drawer */
+        .sidebar-overlay { position: fixed; inset: 0; z-index: 1040; background: rgba(15, 23, 42, 0.55); opacity: 0; visibility: hidden;
+            transition: opacity var(--sb-speed) ease, visibility var(--sb-speed) ease; }
+        @media (max-width: 991.98px) {
+            .sidebar { position: fixed; left: 0; top: 0; z-index: 1050; width: min(288px, 86vw); min-width: 0; transform: translateX(-100%);
+                box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35); visibility: hidden; }
+            .sidebar.active-mobile { transform: none; visibility: visible; }
+            .sidebar.sb-ready { transition: transform var(--sb-speed) ease, visibility var(--sb-speed) ease; }
+            .sidebar-overlay.show { opacity: 1; visibility: visible; }
+            body.sb-drawer-open { overflow: hidden; }
+            .sb-footer { display: none; } /* only holds the collapse button */
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .sidebar, .sidebar *, .sidebar-overlay { transition: none !important; }
+        }
         .main-content { min-height: 100vh; display: flex; flex-direction: column; transition: all 0.3s; }
-        .top-navbar { background: #fff; padding: 10px 30px; border-bottom: 1px solid #e2e8f0; }
+        .top-navbar { background: var(--app-surface); padding: 10px 30px; border-bottom: 1px solid var(--app-border); }
         .content-area { padding: 25px; flex-grow: 1; }
-        .card { border: none; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.03); }
+        .card { border: none; border-radius: 12px; box-shadow: var(--app-shadow); }
         
         /* Compact Button System */
-        .btn { font-weight: 600; border-radius: 6px; padding: 6px 16px; font-size: 0.825rem; transition: all 0.2s ease; }
-        .btn-lg { padding: 8px 20px; font-size: 0.9rem; }
-        .btn-sm { padding: 4px 10px; font-size: 0.75rem; }
+        .btn { font-weight: 600; border-radius: 6px; padding: 6px 16px; font-size: var(--fs-md); transition: all 0.2s ease; }
+        .btn-lg { padding: 8px 20px; font-size: var(--fs-lg); }
+        .btn-sm { padding: 4px 10px; font-size: var(--fs-sm); }
         .btn-primary { background-color: var(--accent-color); border-color: var(--accent-color); }
-        .btn-primary:hover { background-color: #e03d4b; border-color: #e03d4b; box-shadow: 0 4px 12px rgba(255, 71, 87, 0.15); }
+        .btn-primary:hover { background-color: var(--app-primary-hover); border-color: var(--app-primary-hover); box-shadow: 0 4px 12px rgba(255, 71, 87, 0.15); }
         
-        .notification-bell { position: relative; cursor: pointer; padding: 8px; border-radius: 10px; transition: all 0.2s; background: #f8fafc; border: 1px solid #e2e8f0; }
-        .notification-bell:hover { background: #f1f5f9; }
-        .bell-badge { position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; border: 2px solid #fff; background: #ef4444; display: none; }
-        .avatar-circle { width: 32px; height: 32px; background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 0.9rem; }
+        .notification-bell { position: relative; cursor: pointer; padding: 8px; border-radius: 10px; transition: all 0.2s; background: var(--app-bg); border: 1px solid var(--app-border); }
+        .notification-bell:hover { background: var(--app-surface-2); }
+        .bell-badge { position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; border: 2px solid var(--app-surface); background: #ef4444; display: none; }
+        .avatar-circle { width: 32px; height: 32px; background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: var(--fs-lg); }
         @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.4; } 100% { opacity: 1; } }
-        .sidebar a .submenu-arrow { transition: transform 0.3s; font-size: 0.7rem; }
-        .sidebar a[aria-expanded="true"] .submenu-arrow { transform: rotate(180deg); }
-        .sidebar .collapse a { 
-            margin: 2px 15px !important; 
-            padding: 8px 18px 8px 45px !important;
-            font-size: 0.8rem;
-            background: transparent !important;
-            box-shadow: none !important;
-            color: #94a3b8 !important;
-        }
-        .sidebar .collapse a:hover {
-            color: #fff !important;
-            background: rgba(255,255,255,0.05) !important;
-        }
-        .sidebar .collapse a.active { 
-            color: #fff !important; 
-            font-weight: 600;
-            background: rgba(255,255,255,0.1) !important;
-        }
-        .sidebar.collapsed .submenu-arrow { display: none !important; }
-        .sidebar .sidebar-dropdown > a[aria-expanded="true"] {
-            color: #fff;
-            background: rgba(255,255,255,0.05);
-        }
     </style>
     @yield("styles")
 </head>
 <body>
-    <div class="sidebar-overlay" id="sidebar-overlay" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); z-index: 1040; display: none;"></div>
+    <div class="sidebar-overlay" id="sidebar-overlay" aria-hidden="true"></div>
     <div class="row g-0 flex-nowrap min-vh-100">
-        <div class="col-auto sidebar {{ request()->has('fullscreen') ? 'd-none' : '' }}" id="admin-sidebar">
-                <div class="px-3 py-3 d-flex align-items-center">
-                    @if(isset($tenant_info) && $tenant_info->logo)
-                        <img src="{{ asset($tenant_info->logo) }}" class="rounded-circle me-2 shadow-sm" style="width: 32px; height: 32px; object-fit: cover;">
+        <aside class="col-auto sidebar {{ request()->has('fullscreen') ? 'd-none' : '' }}" id="admin-sidebar" aria-label="Sidebar">
+            @php
+                // Super Admin always sees all menus; regular admins are controlled per tenant
+                $isSuperAdmin = auth()->user()->isSuperAdmin();
+                $menuInfo     = isset($tenant_info) ? $tenant_info : null;
+                $canSeeMenu   = fn(string $key) => $isSuperAdmin || !$menuInfo || $menuInfo->isMenuEnabled($key);
+                // A link shows only if the menu is enabled for this cafe AND the user has a permission for it
+                // admin.ovinfinity.com is only for tenant management: no cafe links there.
+                // The Tenants link shows only where its pages exist (admin host, or before domains are set up).
+                $hostContext  = app()->bound('tenancy.context') ? app('tenancy.context') : 'legacy';
+                $onAdminHost  = $hostContext === 'admin';
+                $tenantsLink  = in_array($hostContext, ['admin', 'legacy', 'fallback'], true) && auth()->user()->isSuperAdmin();
+                $authUser = auth()->user();
+                $show = fn(string $key, string ...$perms) => ! $onAdminHost && $canSeeMenu($key) && $authUser->canAny($perms);
+
+                $nav = [
+                    'dashboard'     => $show('dashboard', 'dashboard.view'),
+                    'pos'           => $show('pos', 'pos.use'),
+                    'express_pos'   => $show('express_pos', 'pos.use'),
+                    'table_view'    => $show('table_view', 'tables.view'),
+                    'tables'        => $show('table_view', 'tables.manage'),
+                    'kds'           => $show('kds', 'kds.view'),
+                    'cds'           => $show('cds', 'cds.view'),
+                    'orders'        => $show('orders', 'orders.view'),
+                    'catalog'       => $show('catalog', 'menu.manage'),
+                    'relationships' => $show('relationships', 'customers.manage', 'coupons.manage'),
+                    'inventory'     => $show('inventory', 'inventory.manage'),
+                    'bar'           => $show('bar', 'bar.manage'),
+                    'shifts'        => $show('shifts', 'shifts.use'),
+                    'financials'    => $show('financials', 'expenses.manage', 'payments.view', 'reports.view'),
+                    // System Settings: per-permission (Admin has all); not controllable by super admin's menu toggles
+                    'settings'      => ! $onAdminHost && $authUser->canAny(['settings.manage', 'users.manage', 'roles.manage', 'logs.view']),
+                ];
+                $any = fn(string ...$keys) => collect($keys)->contains(fn ($k) => $nav[$k]);
+
+                $brandName  = $tenant_info->name ?? 'Fast Food';
+                $brandLogo  = isset($tenant_info) && $tenant_info->logo ? asset($tenant_info->logo) : null;
+                $homeRoute  = $onAdminHost ? route('super-admin.tenants.index') : route('dashboard');
+                $pendingCount = (int) ($pending_orders_count ?? 0);
+
+                $catalogOpen    = request()->routeIs('items.*', 'categories.*', 'modifier-groups.*');
+                $crmOpen        = request()->routeIs('customers.*') || request()->routeIs('coupons.*');
+                $inventoryOpen  = request()->is('cp/inventory*');
+                $financialsOpen = request()->routeIs('payments.*') || request()->routeIs('reports.*') || request()->routeIs('expenses.*');
+                $settingsOpen   = request()->routeIs('settings.*') || request()->routeIs('users.*') || request()->routeIs('roles.*') || request()->routeIs('logs.*') || (! $onAdminHost && request()->routeIs('super-admin.tenants.*'));
+            @endphp
+
+            {{-- Brand: tenant logo + name (from the tenant record, never hard-coded) --}}
+            <div class="sb-brand">
+                <a href="{{ $homeRoute }}" class="sb-brand-link" data-title="{{ $brandName }}">
+                    @if($brandLogo)
+                        <img src="{{ $brandLogo }}" class="sb-logo" alt="">
                     @else
-                        <div class="bg-danger rounded-circle me-2 d-flex align-items-center justify-content-center shadow-sm" style="width: 32px; height: 32px; min-width: 32px;">
-                            <i class="fas fa-utensils text-white small"></i>
-                        </div>
+                        <span class="sb-logo sb-logo--initial" aria-hidden="true">{{ mb_strtoupper(mb_substr($brandName, 0, 1)) }}</span>
                     @endif
-                    <h5 class="text-white fw-bold mb-0 text-truncate">{{ $tenant_info->name ?? 'Fast Food' }}</h5>
-                </div>
-                
-                @php
-                    // Super Admin always sees all menus; regular admins are controlled per tenant
-                    $isSuperAdmin = auth()->user()->isSuperAdmin();
-                    $menuInfo     = isset($tenant_info) ? $tenant_info : null;
-                    $canSeeMenu   = fn(string $key) => $isSuperAdmin || !$menuInfo || $menuInfo->isMenuEnabled($key);
-                @endphp
-
-                @if($canSeeMenu('dashboard'))
-                <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}"><i class="fas fa-home"></i> <span>Dashboard</span></a>
-                @endif
-
-                @if($canSeeMenu('pos'))
-                <a href="{{ route('pos.index') }}" class="text-warning"><i class="fas fa-cash-register"></i> <span>POS Screen</span></a>
-                @endif
-
-                @if($canSeeMenu('express_pos'))
-                <a href="{{ route('pos.express') }}" class="{{ request()->routeIs('pos.express') ? 'active' : '' }}" target="_blank" style="color: #fbbf24; font-weight: bold;">
-                    <i class="fas fa-bolt"></i> <span>Express POS</span>
+                    <span class="sb-brand-text">
+                        <span class="sb-brand-name" title="{{ $brandName }}">{{ $brandName }}</span>
+                        <span class="sb-brand-sub">{{ $onAdminHost ? 'Platform admin' : request()->getHost() }}</span>
+                    </span>
                 </a>
-                @endif
-
-                @if($canSeeMenu('table_view'))
-                <a href="javascript:void(0)" onclick="window.open('{{ route('tables.index') }}?fullscreen=1', 'TableView', 'width='+screen.width+',height='+screen.height+',top=0,left=0,resizable=yes,scrollbars=yes,menubar=no,toolbar=no,location=no,status=no');" class="{{ request()->routeIs('tables.index') ? 'active' : '' }}">
-                    <i class="fas fa-th-large"></i> <span>Table View</span>
-                </a>
-                @endif
-
-                @if($canSeeMenu('kds'))
-                <a href="{{ route('kds.index') }}" class="{{ request()->routeIs('kds.*') ? 'active' : '' }}" style="{{ request()->routeIs('kds.*') ? '' : 'color:#4ade80;' }}" target="_blank">
-                    <i class="fas fa-fire-alt"></i>
-                    <span>Kitchen Display</span>
-                    <span class="ms-auto" style="display:inline-block; width:8px; height:8px; background:#22c55e; border-radius:50%; animation: blink 1.5s infinite;"></span>
-                </a>
-                @endif
-
-                @if($canSeeMenu('cds'))
-                <a href="{{ route('cds.index') }}" class="{{ request()->routeIs('cds.*') ? 'active' : '' }}" style="{{ request()->routeIs('cds.*') ? '' : 'color:#60a5fa;' }}" target="_blank">
-                    <i class="fas fa-desktop"></i>
-                    <span>Counter Display</span>
-                    <span class="ms-auto" style="display:inline-block; width:8px; height:8px; background:#3b82f6; border-radius:50%; animation: blink 1.5s infinite;"></span>
-                </a>
-                @endif
-
-                @if($canSeeMenu('catalog'))
-                <div class="sidebar-dropdown">
-                    <a href="#catalogSubmenu" data-bs-toggle="collapse" class="d-flex align-items-center justify-content-between {{ request()->routeIs('items.*') || request()->routeIs('categories.*') ? '' : 'collapsed' }}" aria-expanded="{{ request()->routeIs('items.*') || request()->routeIs('categories.*') ? 'true' : 'false' }}">
-                        <div><i class="fas fa-list"></i> <span class="ms-1">Catalog</span></div>
-                        <i class="fas fa-chevron-down small submenu-arrow"></i>
-                    </a>
-                    <div class="collapse {{ request()->routeIs('items.*') || request()->routeIs('categories.*') ? 'show' : '' }}" id="catalogSubmenu">
-                        <a href="{{ route('items.index') }}" class="{{ request()->routeIs('items.*') ? 'active' : '' }}">
-                             <span>Menu Items</span>
-                        </a>
-                        <a href="{{ route('categories.index') }}" class="{{ request()->routeIs('categories.*') ? 'active' : '' }}">
-                             <span>Categories</span>
-                        </a>
-                    </div>
-                </div>
-                @endif
-
-                @if($canSeeMenu('orders'))
-                <a href="{{ route('orders.index') }}" class="{{ request()->routeIs('orders.*') ? 'active' : '' }} d-flex justify-content-between">
-                    <div><i class="fas fa-shopping-cart"></i> <span>Orders</span></div>
-                    <span class="badge bg-danger rounded-pill" id="sidebar-pending-count">{{ $pending_orders_count > 0 ? $pending_orders_count : '' }}</span>
-                </a>
-                @endif
-
-                @if($canSeeMenu('relationships'))
-                <div class="sidebar-dropdown">
-                    <a href="#crmSubmenu" data-bs-toggle="collapse" class="d-flex align-items-center justify-content-between {{ request()->routeIs('customers.*') || request()->routeIs('coupons.*') ? '' : 'collapsed' }}" aria-expanded="{{ request()->routeIs('customers.*') || request()->routeIs('coupons.*') ? 'true' : 'false' }}">
-                        <div><i class="fas fa-user-friends"></i> <span class="ms-1">Relationships</span></div>
-                        <i class="fas fa-chevron-down small submenu-arrow"></i>
-                    </a>
-                    <div class="collapse {{ request()->routeIs('customers.*') || request()->routeIs('coupons.*') ? 'show' : '' }}" id="crmSubmenu">
-                        <a href="{{ route('customers.index') }}" class="{{ request()->routeIs('customers.*') ? 'active' : '' }}">
-                             <span>Customers</span>
-                        </a>
-                        <a href="{{ route('coupons.index') }}" class="{{ request()->routeIs('coupons.*') ? 'active' : '' }}">
-                             <span>Coupons</span>
-                        </a>
-                    </div>
-                </div>
-                @endif
-
-                @if($canSeeMenu('inventory'))
-                <div class="sidebar-dropdown">
-                    <a href="#inventorySubmenu" data-bs-toggle="collapse" class="d-flex align-items-center justify-content-between {{ request()->is('cp/inventory*') ? '' : 'collapsed' }}" aria-expanded="{{ request()->is('cp/inventory*') ? 'true' : 'false' }}">
-                        <div><i class="fas fa-boxes"></i> <span class="ms-1">Inventory</span></div>
-                        <i class="fas fa-chevron-down small submenu-arrow"></i>
-                    </a>
-                    <div class="collapse {{ request()->is('cp/inventory*') ? 'show' : '' }}" id="inventorySubmenu">
-                        <a href="{{ route('ingredients.index') }}" class="{{ request()->is('cp/inventory/ingredients*') ? 'active' : '' }}">
-                             <span>Ingredient Master</span>
-                        </a>
-                        <a href="{{ route('recipes.index') }}" class="{{ request()->is('cp/inventory/recipes*') ? 'active' : '' }}">
-                             <span>Recipes Builder</span>
-                        </a>
-                    </div>
-                </div>
-                @endif
-
-                @if($canSeeMenu('bar'))
-                <a href="{{ route('bar.wastage.index') }}" class="{{ request()->is('cp/bar*') ? 'active' : '' }}"><i class="fas fa-glass-martini-alt text-info"></i> <span>Bar Console</span></a>
-                @endif
-
-                @if($canSeeMenu('shifts'))
-                <a href="{{ route('shifts.index') }}" class="{{ request()->is('cp/shifts*') ? 'active' : '' }}"><i class="fas fa-history"></i> <span>Shift History</span></a>
-                @endif
-
-                @if($canSeeMenu('financials'))
-                <div class="sidebar-dropdown">
-                    <a href="#accountSubmenu" data-bs-toggle="collapse" class="d-flex align-items-center justify-content-between {{ request()->routeIs('payments.*') || request()->routeIs('reports.*') || request()->routeIs('expenses.*') ? '' : 'collapsed' }}" aria-expanded="{{ request()->routeIs('payments.*') || request()->routeIs('reports.*') || request()->routeIs('expenses.*') ? 'true' : 'false' }}">
-                        <div><i class="fas fa-file-invoice-dollar"></i> <span class="ms-1">Financials</span></div>
-                        <i class="fas fa-chevron-down small submenu-arrow"></i>
-                    </a>
-                    <div class="collapse {{ request()->routeIs('payments.*') || request()->routeIs('reports.*') || request()->routeIs('expenses.*') ? 'show' : '' }}" id="accountSubmenu">
-                        <a href="{{ route('expenses.index') }}" class="{{ request()->routeIs('expenses.*') ? 'active' : '' }}">
-                             <span>Expenses</span>
-                        </a>
-                        <a href="{{ route('payments.index') }}" class="{{ request()->routeIs('payments.*') ? 'active' : '' }}">
-                             <span>Payments</span>
-                        </a>
-                        <a href="{{ route('reports.index') }}" class="{{ request()->routeIs('reports.*') ? 'active' : '' }}">
-                             <span>Reports</span>
-                        </a>
-                    </div>
-                </div>
-                @endif
-
-                {{-- System Settings: always visible to admins, not controllable by super admin --}}
-                @if(auth()->user()->isAdmin())
-                <div class="sidebar-dropdown">
-                    <a href="#settingsSubmenu" data-bs-toggle="collapse" class="d-flex align-items-center justify-content-between {{ request()->routeIs('settings.*') || request()->routeIs('users.*') || request()->routeIs('logs.*') ? '' : 'collapsed' }}" aria-expanded="{{ request()->routeIs('settings.*') || request()->routeIs('users.*') || request()->routeIs('logs.*') ? 'true' : 'false' }}">
-                        <div><i class="fas fa-cog"></i> <span class="ms-1">System Settings</span></div>
-                        <i class="fas fa-chevron-down small submenu-arrow"></i>
-                    </a>
-                    <div class="collapse {{ request()->routeIs('settings.*') || request()->routeIs('users.*') || request()->routeIs('logs.*') ? 'show' : '' }}" id="settingsSubmenu">
-                        <a href="{{ route('settings.index') }}" class="{{ request()->routeIs('settings.index') ? 'active' : '' }}">
-                             <span>Store Settings</span>
-                        </a>
-                        <a href="{{ route('settings.payments') }}" class="{{ request()->routeIs('settings.payments') ? 'active' : '' }}">
-                             <span>Payment Settings</span>
-                        </a>
-                        <a href="{{ route('users.index') }}" class="{{ request()->routeIs('users.*') ? 'active' : '' }}">
-                             <span>Staff Management</span>
-                        </a>
-                        <a href="{{ route('logs.index') }}" class="{{ request()->routeIs('logs.*') ? 'active' : '' }}">
-                             <span>Activity Logs</span>
-                        </a>
-                        @if(auth()->user()->isSuperAdmin())
-                        <a href="{{ route('super-admin.tenants.index') }}" class="{{ request()->routeIs('super-admin.tenants.*') ? 'active' : '' }}">
-                             <span>Tenants</span>
-                        </a>
-                        @endif
-                    </div>
-                </div>
-                @endif
-
-                
-                <div class="mt-auto p-3">
-                    <form action="{{ route('logout') }}" method="POST">
-                        @csrf
-                        <button type="submit" class="btn btn-outline-light btn-sm w-100 border-0 text-start px-3 py-2"><i class="fas fa-sign-out-alt me-2"></i> <span>Logout</span></button>
-                    </form>
-                </div>
+                <button type="button" class="sb-icon-btn d-lg-none" id="sidebar-close" aria-label="Close menu">
+                    <i class="fas fa-xmark" aria-hidden="true"></i>
+                </button>
             </div>
+
+            <nav class="sb-nav" aria-label="Main navigation">
+                @if($onAdminHost)
+                    <x-sidebar.section label="Platform">
+                        <x-sidebar.link :href="route('super-admin.tenants.index')" icon="fas fa-building" label="Tenants" :active="request()->routeIs('super-admin.tenants.*')" />
+                    </x-sidebar.section>
+                @endif
+
+                @if($nav['dashboard'])
+                    <x-sidebar.section label="Overview">
+                        <x-sidebar.link :href="route('dashboard')" icon="fas fa-house" label="Dashboard" :active="request()->routeIs('dashboard')" />
+                    </x-sidebar.section>
+                @endif
+
+                @if($any('pos', 'express_pos', 'table_view', 'kds', 'cds', 'orders'))
+                    <x-sidebar.section label="Operations">
+                        @if($nav['pos'])
+                            <x-sidebar.link :href="route('pos.index')" icon="fas fa-cash-register" label="POS Screen" :active="request()->routeIs('pos.index')" />
+                        @endif
+                        @if($nav['express_pos'])
+                            <x-sidebar.link :href="route('pos.express')" icon="fas fa-bolt" label="Express POS" :active="request()->routeIs('pos.express')" new-window />
+                        @endif
+                        @if($nav['table_view'])
+                            <x-sidebar.link :href="route('tables.index').'?fullscreen=1'" icon="fas fa-table-cells-large" label="Table View" :active="request()->routeIs('tables.index')" new-window
+                                onclick="window.open(this.href, 'TableView', 'width='+screen.width+',height='+screen.height+',top=0,left=0,resizable=yes,scrollbars=yes,menubar=no,toolbar=no,location=no,status=no'); return false;" />
+                        @endif
+                        @if($nav['kds'])
+                            <x-sidebar.link :href="route('kds.index')" icon="fas fa-fire-flame-curved" label="Kitchen Display" :active="request()->routeIs('kds.*')" new-window>
+                                <span class="sb-dot sb-dot--green" title="Live" aria-hidden="true"></span>
+                            </x-sidebar.link>
+                        @endif
+                        @if($nav['cds'])
+                            <x-sidebar.link :href="route('cds.index')" icon="fas fa-desktop" label="Counter Display" :active="request()->routeIs('cds.*')" new-window>
+                                <span class="sb-dot sb-dot--blue" title="Live" aria-hidden="true"></span>
+                            </x-sidebar.link>
+                        @endif
+                        @if($nav['orders'])
+                            <x-sidebar.link :href="route('orders.index')" icon="fas fa-receipt" label="Orders" :active="request()->routeIs('orders.*')">
+                                <span class="sb-badge" id="sidebar-pending-count" aria-label="{{ $pendingCount }} pending orders" @if($pendingCount <= 0) style="display:none" @endif>{{ $pendingCount > 99 ? '99+' : ($pendingCount ?: '') }}</span>
+                            </x-sidebar.link>
+                        @endif
+                    </x-sidebar.section>
+                @endif
+
+                @if($any('catalog', 'tables', 'relationships', 'inventory', 'bar'))
+                    <x-sidebar.section label="Management">
+                        @if($nav['catalog'])
+                            <x-sidebar.group id="catalogSubmenu" icon="fas fa-book-open" label="Catalog" :active="$catalogOpen">
+                                <x-sidebar.sublink :href="route('items.index')" label="Menu Items" :active="request()->routeIs('items.*')" />
+                                <x-sidebar.sublink :href="route('categories.index')" label="Categories" :active="request()->routeIs('categories.*')" />
+                                <x-sidebar.sublink :href="route('modifier-groups.index')" label="Add-on Groups" :active="request()->routeIs('modifier-groups.*')" />
+                            </x-sidebar.group>
+                        @endif
+                        @if($nav['tables'])
+                            <x-sidebar.link :href="route('tables.manage')" icon="fas fa-qrcode" label="Tables & QR Codes" :active="request()->routeIs('tables.manage')" />
+                        @endif
+                        @if($nav['relationships'])
+                            <x-sidebar.group id="crmSubmenu" icon="fas fa-user-group" label="Relationships" :active="$crmOpen">
+                                @can('customers.manage')
+                                    <x-sidebar.sublink :href="route('customers.index')" label="Customers" :active="request()->routeIs('customers.*')" />
+                                @endcan
+                                @can('coupons.manage')
+                                    <x-sidebar.sublink :href="route('coupons.index')" label="Coupons" :active="request()->routeIs('coupons.*')" />
+                                @endcan
+                            </x-sidebar.group>
+                        @endif
+                        @if($nav['inventory'])
+                            <x-sidebar.group id="inventorySubmenu" icon="fas fa-boxes-stacked" label="Inventory" :active="$inventoryOpen">
+                                <x-sidebar.sublink :href="route('ingredients.index')" label="Ingredient Master" :active="request()->is('cp/inventory/ingredients*')" />
+                                <x-sidebar.sublink :href="route('recipes.index')" label="Recipes Builder" :active="request()->is('cp/inventory/recipes*')" />
+                            </x-sidebar.group>
+                        @endif
+                        @if($nav['bar'])
+                            <x-sidebar.link :href="route('bar.wastage.index')" icon="fas fa-martini-glass" label="Bar Console" :active="request()->is('cp/bar*')" />
+                        @endif
+                    </x-sidebar.section>
+                @endif
+
+                @if($any('shifts', 'financials'))
+                    <x-sidebar.section label="Reports">
+                        @if($nav['shifts'])
+                            <x-sidebar.link :href="route('shifts.index')" icon="fas fa-clock-rotate-left" label="Shift History" :active="request()->is('cp/shifts*')" />
+                        @endif
+                        @if($nav['financials'])
+                            <x-sidebar.group id="accountSubmenu" icon="fas fa-file-invoice-dollar" label="Financials" :active="$financialsOpen">
+                                @can('expenses.manage')
+                                    <x-sidebar.sublink :href="route('expenses.index')" label="Expenses" :active="request()->routeIs('expenses.*')" />
+                                @endcan
+                                @can('payments.view')
+                                    <x-sidebar.sublink :href="route('payments.index')" label="Payments" :active="request()->routeIs('payments.*')" />
+                                @endcan
+                                @can('reports.view')
+                                    <x-sidebar.sublink :href="route('reports.index')" label="Reports" :active="request()->routeIs('reports.*')" />
+                                @endcan
+                            </x-sidebar.group>
+                        @endif
+                    </x-sidebar.section>
+                @endif
+
+                @if($nav['settings'])
+                    <x-sidebar.section label="Configuration">
+                        <x-sidebar.group id="settingsSubmenu" icon="fas fa-gear" label="System Settings" :active="$settingsOpen">
+                            @can('settings.manage')
+                                <x-sidebar.sublink :href="route('settings.index')" label="Store Settings" :active="request()->routeIs('settings.index')" />
+                                <x-sidebar.sublink :href="route('settings.payments')" label="Payment Settings" :active="request()->routeIs('settings.payments')" />
+                            @endcan
+                            @can('users.manage')
+                                <x-sidebar.sublink :href="route('users.index')" label="Staff Management" :active="request()->routeIs('users.*')" />
+                            @endcan
+                            @can('roles.manage')
+                                <x-sidebar.sublink :href="route('roles.index')" label="Roles & Permissions" :active="request()->routeIs('roles.*')" />
+                            @endcan
+                            @can('logs.view')
+                                <x-sidebar.sublink :href="route('logs.index')" label="Activity Logs" :active="request()->routeIs('logs.*')" />
+                            @endcan
+                            @if($tenantsLink)
+                                <x-sidebar.sublink :href="route('super-admin.tenants.index')" label="Tenants" :active="request()->routeIs('super-admin.tenants.*')" />
+                            @endif
+                        </x-sidebar.group>
+                    </x-sidebar.section>
+                @endif
+            </nav>
+
+            {{-- Logout is in the profile menu of the top bar --}}
+            <div class="sb-footer">
+                <button type="button" class="sb-link sb-collapse-btn" id="sidebar-collapse" data-title="Expand sidebar" aria-controls="admin-sidebar" aria-expanded="true">
+                    <i class="sb-icon fas fa-angles-left" aria-hidden="true"></i>
+                    <span class="sb-label">Collapse sidebar</span>
+                </button>
+            </div>
+        </aside>
+        <script>
+            // Before first paint: restore collapsed sidebar and remembered open groups (no flicker)
+            (function () {
+                var sb = document.getElementById('admin-sidebar');
+                try {
+                    if (window.innerWidth >= 992 && localStorage.getItem('sidebar-collapsed') === 'true') sb.classList.add('collapsed');
+                    JSON.parse(localStorage.getItem('sidebar-open-groups') || '[]').forEach(function (id) {
+                        var panel = document.getElementById(id), btn = sb.querySelector('[data-bs-target="#' + id + '"]');
+                        if (!panel || !btn) return;
+                        panel.classList.add('show');
+                        btn.classList.remove('collapsed');
+                        btn.setAttribute('aria-expanded', 'true');
+                    });
+                } catch (e) {}
+            })();
+        </script>
             
             <div class="col main-content">
                 <nav class="top-navbar {{ request()->has('fullscreen') ? 'd-none' : '' }} d-flex justify-content-between align-items-center shadow-sm">
@@ -320,16 +425,18 @@
                             </div>
                         </div>
                         <div class="dropdown">
-                            <div class="d-flex align-items-center pointer ms-2" data-bs-toggle="dropdown" style="cursor: pointer;">
+                            <div class="d-flex align-items-center pointer ms-2" data-bs-toggle="dropdown" data-bs-auto-close="outside" style="cursor: pointer;">
                                 <div class="avatar-circle me-2">
                                     {{ substr(auth()->user()->name, 0, 1) }}
                                 </div>
                                 <div class="d-none d-lg-block">
                                     <div class="fw-bold text-dark small">{{ auth()->user()->name }}</div>
-                                    <div class="text-muted small" style="font-size: 0.7rem;">{{ auth()->user()->role->name ?? 'Staff' }}</div>
+                                    <div class="text-muted small fs-xs">{{ auth()->user()->role->name ?? 'Staff' }}</div>
                                 </div>
                             </div>
-                            <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-4 p-2 mt-2">
+                            <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-4 p-2 mt-2" style="min-width: 240px;">
+                                <li>@include('partials.theme-switcher')</li>
+                                <li><hr class="dropdown-divider"></li>
                                 <li>
                                     <a class="dropdown-item py-2 fw-bold small text-dark" href="{{ route('admin.password') }}">
                                         <i class="fas fa-key me-2 text-muted"></i> Change Password
@@ -373,8 +480,10 @@
     </div>
 
     <script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>
+    @include('partials.realtime-scripts')
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    @include('partials.theme-script')
     <script>
         function showToast(icon, title, text, timer = 3000) {
             Swal.fire({
@@ -387,7 +496,8 @@
                 toast: true,
                 position: 'top-end',
                 timerProgressBar: true,
-                background: '#fff',
+                background: appThemeVar('--app-surface-elevated', '#fff'),
+                color: appThemeVar('--app-text-1', '#1e293b'),
                 iconColor: icon === 'success' ? '#10b981' : (icon === 'error' ? '#ef4444' : '#f59e0b')
             });
         }
@@ -397,7 +507,7 @@
                 icon: icon,
                 title: title,
                 text: text,
-                confirmButtonColor: '#ff4757',
+                confirmButtonColor: appThemeVar('--app-primary', '#ff4757'),
                 showCloseButton: true,
                 borderRadius: '15px'
             });
@@ -409,7 +519,7 @@
                 text: text,
                 icon: 'warning',
                 showCancelButton: true,
-                confirmButtonColor: '#ff4757',
+                confirmButtonColor: appThemeVar('--app-primary', '#ff4757'),
                 cancelButtonColor: '#64748b',
                 confirmButtonText: 'Yes, proceed!',
                 borderRadius: '15px'
@@ -421,67 +531,155 @@
         }
 
         let lastOrderId = {{ $latest_order_id ?? 0 }};
-        function checkNewOrders() {
-            $.ajax({
-                url: '{{ route("orders.check-pending") }}',
-                cache: false,
-                success: function(data) {
-                    if (data.count > 0) {
-                        $('#sidebar-pending-count').text(data.count).show();
-                        $('#notif-count-badge').text(data.count + ' New');
-                    } else {
-                        $('#sidebar-pending-count').hide();
-                        $('#notif-count-badge').text('0 New');
-                    }
-
-                    if (data.latest_id > lastOrderId) {
-                        $('#bell-dot').show();
-                        $('#notif-content').html(`
-                            <div class="list-group list-group-flush shadow-sm rounded-3 overflow-hidden">
-                                <div class="list-group-item border-0 bg-light-primary p-3">
-                                    <div class="d-flex align-items-center">
-                                        <div class="bg-${data.latest_status == 'Payment Failed' ? 'danger' : 'success'} text-white rounded-circle p-2 me-3"><i class="fas fa-shopping-basket"></i></div>
-                                        <div>
-                                            <div class="fw-bold text-dark">${data.latest_status == 'Payment Failed' ? 'Payment Failed!' : 'New Order Received!'}</div>
-                                            <div class="small text-muted">${data.latest_order}</div>
-                                        </div>
-                                    </div>
-                                    <button onclick="window.location.href='/cp/orders/${data.latest_id}'" class="btn btn-primary btn-sm w-100 mt-3 rounded-pill shadow-sm">Process Now</button>
-                                </div>
-                            </div>
-                        `);
-                        showToast(data.latest_status == 'Payment Failed' ? 'error' : 'success', data.latest_status == 'Payment Failed' ? 'Order Failed!' : 'Incoming Order!', (data.latest_status == 'Payment Failed' ? 'Payment failed for ' : 'New order ') + data.latest_order);
-                        new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3').play().catch(() => {});
-                    }
-                    lastOrderId = data.latest_id;
-                }
-            });
-        }
-        setInterval(checkNewOrders, 5000); 
-        $(document).ready(function() {
-            // Check localStorage for sidebar state
-            if (localStorage.getItem('sidebar-collapsed') === 'true') {
-                $('#admin-sidebar').addClass('collapsed');
-                $('#sidebar-toggler-desktop i').removeClass('fa-indent').addClass('fa-outdent');
+        // Called by the live feed only when the pending orders changed
+        function handlePendingOrders(data) {
+            if (data.count > 0) {
+                $('#sidebar-pending-count').text(data.count > 99 ? '99+' : data.count).attr('aria-label', data.count + ' pending orders').show();
+                $('#notif-count-badge').text(data.count + ' New');
+            } else {
+                $('#sidebar-pending-count').hide();
+                $('#notif-count-badge').text('0 New');
             }
 
-            $('#sidebar-toggler, #sidebar-overlay').on('click', function() {
-                $('#admin-sidebar').toggleClass('active-mobile');
-                $('#sidebar-overlay').toggle();
+            if (data.latest_id > lastOrderId) {
+                $('#bell-dot').show();
+                $('#notif-content').html(`
+                    <div class="list-group list-group-flush shadow-sm rounded-3 overflow-hidden">
+                        <div class="list-group-item border-0 bg-light-primary p-3">
+                            <div class="d-flex align-items-center">
+                                <div class="bg-${data.latest_status == 'Payment Failed' ? 'danger' : 'success'} text-white rounded-circle p-2 me-3"><i class="fas fa-shopping-basket"></i></div>
+                                <div>
+                                    <div class="fw-bold text-dark">${data.latest_status == 'Payment Failed' ? 'Payment Failed!' : 'New Order Received!'}</div>
+                                    <div class="small text-muted">${data.latest_order}</div>
+                                </div>
+                            </div>
+                            <button onclick="window.location.href='/cp/orders/${data.latest_id}'" class="btn btn-primary btn-sm w-100 mt-3 rounded-pill shadow-sm">Process Now</button>
+                        </div>
+                    </div>
+                `);
+                showToast(data.latest_status == 'Payment Failed' ? 'error' : 'success', data.latest_status == 'Payment Failed' ? 'Order Failed!' : 'Incoming Order!', (data.latest_status == 'Payment Failed' ? 'Payment failed for ' : 'New order ') + data.latest_order);
+                new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3').play().catch(() => {});
+            }
+            lastOrderId = data.latest_id;
+        }
+        @if(! (app()->bound('tenancy.context') && app('tenancy.context') === 'admin'))
+        @can('orders.view')
+        window.ordersFeed = AppRealtime.subscribe('orders-badge', {
+            url: '{{ route("orders.check-pending") }}',
+            immediate: true,
+            onData: handlePendingOrders,
+        });
+        @endcan
+        @endif
+        $(document).ready(function() {
+            // ---------------- Sidebar ----------------
+            var sidebar = document.getElementById('admin-sidebar');
+            var overlay = document.getElementById('sidebar-overlay');
+            var mobileToggler = document.getElementById('sidebar-toggler');
+            var desktopToggler = document.getElementById('sidebar-toggler-desktop');
+            var collapseBtn = document.getElementById('sidebar-collapse');
+            var desktopQuery = window.matchMedia('(min-width: 992px)');
+            var tooltips = [];
+
+            // Tooltips: only while collapsed to icons
+            sidebar.querySelectorAll('.sb-nav [data-title], .sb-footer [data-title], .sb-brand-link').forEach(function (el) {
+                tooltips.push(bootstrap.Tooltip.getOrCreateInstance(el, {
+                    title: el.getAttribute('data-title'), placement: 'right', trigger: 'hover focus', container: 'body'
+                }));
             });
 
-            $('#sidebar-toggler-desktop').on('click', function() {
-                $('#admin-sidebar').toggleClass('collapsed');
-                let isCollapsed = $('#admin-sidebar').hasClass('collapsed');
-                localStorage.setItem('sidebar-collapsed', isCollapsed);
-                
-                // Toggle icon
-                if (isCollapsed) {
-                    $(this).find('i').removeClass('fa-indent').addClass('fa-outdent');
-                } else {
-                    $(this).find('i').removeClass('fa-outdent').addClass('fa-indent');
+            function isCollapsed() { return desktopQuery.matches && sidebar.classList.contains('collapsed'); }
+
+            function syncCollapsedState() {
+                var collapsed = isCollapsed();
+                tooltips.forEach(function (t) { collapsed ? t.enable() : (t.hide(), t.disable()); });
+                collapseBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+                collapseBtn.querySelector('.sb-label').textContent = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+                if (desktopToggler) {
+                    var icon = desktopToggler.querySelector('i');
+                    icon.classList.toggle('fa-outdent', collapsed);
+                    icon.classList.toggle('fa-indent', !collapsed);
+                    desktopToggler.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
                 }
+            }
+
+            function setCollapsed(collapsed) {
+                sidebar.classList.toggle('collapsed', collapsed);
+                localStorage.setItem('sidebar-collapsed', collapsed);
+                syncCollapsedState();
+            }
+
+            // Mobile drawer
+            function openDrawer() {
+                sidebar.classList.add('active-mobile');
+                overlay.classList.add('show');
+                document.body.classList.add('sb-drawer-open');
+                if (mobileToggler) mobileToggler.setAttribute('aria-expanded', 'true');
+                var close = document.getElementById('sidebar-close');
+                if (close) close.focus();
+            }
+            function closeDrawer(returnFocus) {
+                if (!sidebar.classList.contains('active-mobile')) return;
+                sidebar.classList.remove('active-mobile');
+                overlay.classList.remove('show');
+                document.body.classList.remove('sb-drawer-open');
+                if (mobileToggler) {
+                    mobileToggler.setAttribute('aria-expanded', 'false');
+                    if (returnFocus) mobileToggler.focus();
+                }
+            }
+
+            if (mobileToggler) {
+                mobileToggler.setAttribute('aria-controls', 'admin-sidebar');
+                mobileToggler.setAttribute('aria-expanded', 'false');
+                mobileToggler.setAttribute('aria-label', 'Open menu');
+                mobileToggler.addEventListener('click', function () {
+                    sidebar.classList.contains('active-mobile') ? closeDrawer(true) : openDrawer();
+                });
+            }
+            overlay.addEventListener('click', function () { closeDrawer(true); });
+            document.getElementById('sidebar-close').addEventListener('click', function () { closeDrawer(true); });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') closeDrawer(true);
             });
+            // Close the drawer after choosing a page (not when opening/closing a group)
+            sidebar.querySelectorAll('.sb-nav a').forEach(function (a) {
+                a.addEventListener('click', function () { if (!desktopQuery.matches) closeDrawer(false); });
+            });
+            desktopQuery.addEventListener('change', function () { closeDrawer(false); syncCollapsedState(); });
+
+            // Desktop collapse: sidebar button and the existing top-bar button
+            collapseBtn.addEventListener('click', function () { setCollapsed(!sidebar.classList.contains('collapsed')); });
+            if (desktopToggler) desktopToggler.addEventListener('click', function () { setCollapsed(!sidebar.classList.contains('collapsed')); });
+
+            // Collapsed sidebar: a group icon expands the sidebar and opens that group
+            sidebar.querySelectorAll('.sb-toggle').forEach(function (btn) {
+                btn.addEventListener('click', function (e) {
+                    if (!isCollapsed()) return;
+                    e.preventDefault();
+                    e.stopPropagation(); // keep Bootstrap from toggling it closed
+                    setCollapsed(false);
+                    bootstrap.Collapse.getOrCreateInstance(document.querySelector(btn.getAttribute('data-bs-target')), { toggle: false }).show();
+                });
+            });
+
+            // Remember which groups are open
+            function saveOpenGroups() {
+                var open = Array.prototype.map.call(sidebar.querySelectorAll('.sb-sub.show'), function (el) { return el.id; });
+                localStorage.setItem('sidebar-open-groups', JSON.stringify(open));
+            }
+            sidebar.querySelectorAll('.sb-sub').forEach(function (panel) {
+                panel.addEventListener('shown.bs.collapse', saveOpenGroups);
+                panel.addEventListener('hidden.bs.collapse', saveOpenGroups);
+            });
+
+            // Keep the current page's link in view in a long menu
+            var current = sidebar.querySelector('.sb-nav [aria-current="page"]');
+            if (current) current.scrollIntoView({ block: 'nearest' });
+
+            syncCollapsedState();
+            // Enable transitions only after the initial state is painted
+            requestAnimationFrame(function () { sidebar.classList.add('sb-ready'); });
         });
 
         $('#notif-trigger').on('click', () => $('#bell-dot').hide());

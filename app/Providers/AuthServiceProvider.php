@@ -21,6 +21,14 @@ class AuthServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Platform Super Admin and the cafe owner (Admin) can do everything in
+        // the tenant; every other role is limited to its permissions.
+        \Illuminate\Support\Facades\Gate::before(function ($user, string $ability) {
+            if (method_exists($user, 'isAdmin') && $user->isAdmin()) {
+                return true;
+            }
+
+            return null;
+        });
     }
 }

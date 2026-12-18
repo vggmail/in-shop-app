@@ -7,7 +7,7 @@
     </div>
     <div class="d-flex flex-wrap gap-2 align-items-center">
         @if($tab !== 'archived')
-        <div class="btn-group shadow-sm border rounded-pill overflow-hidden bg-white p-1 me-2" style="background: #f8fafc;">
+        <div class="btn-group shadow-sm border rounded-pill overflow-hidden bg-white p-1 me-2" style="background: var(--app-bg);">
             <button class="btn btn-sm btn-light border-0 px-3 active-view" id="btnGrid" onclick="setViewMode('grid', '')"><i class="fas fa-th-large"></i></button>
             <button class="btn btn-sm btn-light border-0 px-3" id="btnList" onclick="setViewMode('list', '')"><i class="fas fa-list"></i></button>
         </div>
@@ -83,7 +83,7 @@
         @else
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0" id="expenseTable">
-                <thead class="bg-light text-muted small text-uppercase" style="font-size: 11px;">
+                <thead class="bg-light text-muted small text-uppercase fs-xs">
                     <tr>
                         <th class="ps-4 py-3">Date</th>
                         <th class="py-3">Category</th>
@@ -148,7 +148,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body p-4">
-                    <label class="small fw-bold text-muted text-uppercase mb-1" style="font-size: 0.7rem;">Expense Type</label>
+                    <label class="small fw-bold text-muted text-uppercase mb-1 fs-xs">Expense Type</label>
                     <select name="category" id="f_category" class="form-select mb-3 shadow-none bg-light border-0" required>
                         <option value="Rent">Rent</option>
                         <option value="Salary">Salary Staff</option>
@@ -159,16 +159,16 @@
                         <option value="Other">Other Expenses</option>
                     </select>
                     
-                    <label class="small fw-bold text-muted text-uppercase mb-1" style="font-size: 0.7rem;">Expended Amount</label>
+                    <label class="small fw-bold text-muted text-uppercase mb-1 fs-xs">Expended Amount</label>
                     <div class="input-group mb-3">
                         <span class="input-group-text bg-white border-0 fw-bold">&#8377;</span>
                         <input type="number" step="0.01" name="amount" id="f_amount" class="form-control bg-light border-0 shadow-none text-danger fw-bold" placeholder="0.00" required>
                     </div>
 
-                    <label class="small fw-bold text-muted text-uppercase mb-1" style="font-size: 0.7rem;">Date of Payment</label>
+                    <label class="small fw-bold text-muted text-uppercase mb-1 fs-xs">Date of Payment</label>
                     <input type="date" name="date" id="f_date" class="form-control mb-3 shadow-none bg-light border-0" required value="{{ date("Y-m-d") }}">
                     
-                    <label class="small fw-bold text-muted text-uppercase mb-1" style="font-size: 0.7rem;">Expense Information</label>
+                    <label class="small fw-bold text-muted text-uppercase mb-1 fs-xs">Expense Information</label>
                     <textarea name="description" id="f_description" class="form-control shadow-none bg-light border-0" rows="3" placeholder="Additional details (Vendor name, Invoice #)..."></textarea>
                 </div>
                 <div class="modal-footer border-0 pb-4 pt-0 px-4">

@@ -3,10 +3,8 @@
 @section("styles")
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-    body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f8fafc; }
-    .stat-card { border: none; border-radius: 24px; transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); background: #ffffff; border: 1px solid rgba(0,0,0,0.03); }
-    .stat-card:hover { transform: translateY(-8px); box-shadow: 0 20px 40px rgba(0,0,0,0.08); }
-    .icon-box { width: 56px; height: 56px; border-radius: 18px; display: flex; align-items: center; justify-content: center; }
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: var(--app-bg); }
+    /* .stat-card, .stat-icon, .stat-label, .stat-value: shared, in public/css/theme.css */
     .bg-gradient-primary { background: linear-gradient(135deg, #6366f1 0%, #4338ca 100%); }
     .bg-gradient-success { background: linear-gradient(135deg, #22c55e 0%, #15803d 100%); }
     .bg-gradient-warning { background: linear-gradient(135deg, #f59e0b 0%, #b45309 100%); }
@@ -39,42 +37,42 @@
         </div>
     </div>
 
-    <div class="row g-4 mb-5">
+    <div class="row g-3 mb-4">
         <div class="col-md-3">
-            <div class="card stat-card p-4 shadow-sm">
-                <div class="d-flex justify-content-between mb-3">
-                    <div class="icon-box bg-gradient-danger text-white shadow-lg"><i class="fas fa-bolt fa-lg"></i></div>
+            <div class="card stat-card stat-card--kpi h-100 shadow-sm">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div class="stat-icon bg-gradient-danger text-white"><i class="fas fa-bolt"></i></div>
                     <span class="text-success small fw-bold mt-1">+12%</span>
                 </div>
-                <h6 class="text-muted small mb-1 text-uppercase fw-bold">Today Sales</h6>
-                <h3 class="fw-800 mb-0">&#8377;{{ number_format($todaySales, 2) }}</h3>
+                <div class="stat-label">Today Sales</div>
+                <h3 class="stat-value">&#8377;{{ number_format($todaySales, 2) }}</h3>
             </div>
         </div>
         <div class="col-md-3">
-            <div class="card stat-card p-4 shadow-sm">
-                <div class="d-flex justify-content-between mb-3">
-                    <div class="icon-box bg-gradient-primary text-white shadow-lg"><i class="fas fa-shopping-cart fa-lg"></i></div>
+            <div class="card stat-card stat-card--kpi h-100 shadow-sm">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div class="stat-icon bg-gradient-primary text-white"><i class="fas fa-shopping-cart"></i></div>
                 </div>
-                <h6 class="text-muted small mb-1 text-uppercase fw-bold">Volume</h6>
-                <h3 class="fw-800 mb-0">{{ $totalOrders }} <small class="text-muted fs-6 fw-normal">Orders</small></h3>
+                <div class="stat-label">Volume</div>
+                <h3 class="stat-value">{{ $totalOrders }} <small class="stat-meta fw-normal">Orders</small></h3>
             </div>
         </div>
         <div class="col-md-3">
-            <div class="card stat-card p-4 shadow-sm">
-                <div class="d-flex justify-content-between mb-3">
-                    <div class="icon-box bg-gradient-success text-white shadow-lg"><i class="fas fa-user-friends fa-lg"></i></div>
+            <div class="card stat-card stat-card--kpi h-100 shadow-sm">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div class="stat-icon bg-gradient-success text-white"><i class="fas fa-user-friends"></i></div>
                 </div>
-                <h6 class="text-muted small mb-1 text-uppercase fw-bold">Client Base</h6>
-                <h3 class="fw-800 mb-0">{{ $totalCustomers }}</h3>
+                <div class="stat-label">Client Base</div>
+                <h3 class="stat-value">{{ $totalCustomers }}</h3>
             </div>
         </div>
         <div class="col-md-3">
-            <div class="card stat-card p-4 shadow-sm">
-                <div class="d-flex justify-content-between mb-3">
-                    <div class="icon-box bg-gradient-warning text-white shadow-lg"><i class="fas fa-coins fa-lg"></i></div>
+            <div class="card stat-card stat-card--kpi h-100 shadow-sm">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div class="stat-icon bg-gradient-warning text-white"><i class="fas fa-coins"></i></div>
                 </div>
-                <h6 class="text-muted small mb-1 text-uppercase fw-bold">Gross Revenue</h6>
-                <h3 class="fw-800 mb-0">&#8377;{{ number_format($totalRevenue, 2) }}</h3>
+                <div class="stat-label">Gross Revenue</div>
+                <h3 class="stat-value">&#8377;{{ number_format($totalRevenue, 2) }}</h3>
             </div>
         </div>
     </div>

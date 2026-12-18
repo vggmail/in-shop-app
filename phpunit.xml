@@ -21,8 +21,19 @@
         <env name="APP_ENV" value="testing"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="CACHE_DRIVER" value="array"/>
-        <!-- <env name="DB_CONNECTION" value="sqlite"/> -->
-        <!-- <env name="DB_DATABASE" value=":memory:"/> -->
+        <!--
+            Tests ALWAYS run against dedicated test databases. tests/CreatesApplication.php
+            refuses to boot if the configured database names do not start with "inshop_test_".
+            Central DB: inshop_test_central. Tenant DBs: inshop_test_<subdomain> (cafea, cafeb).
+        -->
+        <env name="DB_CONNECTION" value="mysql" force="true"/>
+        <env name="DB_DATABASE" value="inshop_test_central" force="true"/>
+        <env name="DB_PREFIX" value="inshop_test_" force="true"/>
+        <!-- No domains by default, whatever .env says; tests that need them set config(tenancy.*) -->
+        <env name="TENANCY_BASE_DOMAIN" value="" force="true"/>
+        <env name="TENANCY_CENTRAL_HOST" value="" force="true"/>
+        <env name="TENANCY_ADMIN_HOST" value="" force="true"/>
+        <env name="BROADCAST_DRIVER" value="log"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="QUEUE_CONNECTION" value="sync"/>

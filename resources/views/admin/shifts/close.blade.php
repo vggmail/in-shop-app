@@ -112,7 +112,7 @@
 </div>
 
 <style>
-    .bg-info-soft { background-color: #f0f9ff; }
-    .border-info { border: 1px solid #bae6fd !important; }
+    .bg-info-soft { background-color: var(--app-info-subtle); }
+    .border-info { border: 1px solid var(--app-info-border) !important; }
 </style>
 @endsection

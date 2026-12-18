@@ -1,17 +1,21 @@
 <?php
 namespace App\Repositories;
 use App\Models\Item;
-use App\Models\ItemVariant;
-use App\Models\ItemExtra;
+use App\Services\Menu\OptionSync;
 use Illuminate\Support\Facades\DB;
 
 class ItemRepository extends BaseRepository {
-    public function __construct(Item $model)
+    public function __construct(Item $model, private OptionSync $options)
     {
         parent::__construct($model);
     }
 
-    public function getAll() { return $this->all(['*'], ["category", "variants", "extras"]); }
+    /** Every item for the POS, in menu order: by category, then by item. */
+    public function getAll() {
+        return Item::withSellableOptions()->get()->sortBy(fn (Item $i) => [
+            $i->category?->sort_order ?? PHP_INT_MAX, $i->category_id, $i->sort_order, $i->id,
+        ])->values();
+    }
     
     public function create(array $data): \Illuminate\Database\Eloquent\Model { 
         return DB::transaction(function() use ($data) {
@@ -27,29 +31,10 @@ class ItemRepository extends BaseRepository {
                 ]);
             }
 
-            if(!empty($data['variants'])) {
-                foreach($data['variants'] as $v) {
-                    if(!empty($v['name'])) {
-                        ItemVariant::create([
-                            'item_id' => $item->id,
-                            'name' => $v['name'],
-                            'price' => $v['price'] ?? 0
-                        ]);
-                    }
-                }
-            }
+            $this->options->sync($item->variants(), $data['variants'] ?? []);
+            $this->options->sync($item->extras(), $data['extras'] ?? []);
+            $item->modifierGroups()->sync($data['modifier_group_ids'] ?? []);
 
-            if(!empty($data['extras'])) {
-                foreach($data['extras'] as $e) {
-                    if(!empty($e['name'])) {
-                        ItemExtra::create([
-                            'item_id' => $item->id,
-                            'name' => $e['name'],
-                            'price' => $e['price'] ?? 0
-                        ]);
-                    }
-                }
-            }
             return $item;
         });
     }
@@ -62,8 +47,6 @@ class ItemRepository extends BaseRepository {
                 \Illuminate\Support\Facades\Log::error("Item ID: $id not found in repository update");
                 return false;
             }
-            
-            $i->description = $data['description'];
             
             $i->update($data); 
         
@@ -80,32 +63,15 @@ class ItemRepository extends BaseRepository {
                 ]);
             }
 
-            // Only update variants if they are present in the data to avoid accidental deletion
+            // Only touched when sent, so a partial update cannot remove them
             if (isset($data['variants'])) {
-                $i->variants()->delete();
-                foreach($data['variants'] as $v) {
-                    if(!empty($v['name'])) {
-                        \App\Models\ItemVariant::create([
-                            'item_id' => $i->id,
-                            'name' => $v['name'],
-                            'price' => $v['price'] ?? 0
-                        ]);
-                    }
-                }
+                $this->options->sync($i->variants(), $data['variants']);
             }
-
-            // Only update extras if they are present in the data
             if (isset($data['extras'])) {
-                $i->extras()->delete();
-                foreach($data['extras'] as $e) {
-                    if(!empty($e['name'])) {
-                        \App\Models\ItemExtra::create([
-                            'item_id' => $i->id,
-                            'name' => $e['name'],
-                            'price' => $e['price'] ?? 0
-                        ]);
-                    }
-                }
+                $this->options->sync($i->extras(), $data['extras']);
+            }
+            if (isset($data['modifier_group_ids'])) {
+                $i->modifierGroups()->sync($data['modifier_group_ids']);
             }
             return true;
         });

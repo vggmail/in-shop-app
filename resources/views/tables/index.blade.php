@@ -5,7 +5,7 @@
 @section("styles")
 <style>
     /* Table View Styles */
-    .table-view-container { background: #fff; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.03); overflow: hidden; }
+    .table-view-container { background: var(--app-surface); border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.03); overflow: hidden; }
     
     /* Sub Header */
     .table-subheader {
@@ -13,19 +13,19 @@
         display: flex;
         justify-content: space-between;
         align-items: center;
-        border-bottom: 1px solid #f1f5f9;
+        border-bottom: 1px solid var(--app-border);
     }
-    .table-view-title { font-size: 1.25rem; font-weight: 700; color: #1e293b; }
-    .delivery-btns .btn { border-radius: 6px; font-weight: 600; font-size: 0.85rem; padding: 6px 20px; border: none; margin-left: 10px; color: white; background: var(--accent-color); transition: 0.2s; }
-    .delivery-btns .btn:hover { background: #e03d4b; transform: translateY(-1px); }
+    .table-view-title { font-size: var(--fs-3xl); font-weight: 700; color: var(--app-text-1); }
+    .delivery-btns .btn { border-radius: 6px; font-weight: 600; font-size: var(--fs-base); padding: 6px 20px; border: none; margin-left: 10px; color: white; background: var(--accent-color); transition: 0.2s; }
+    .delivery-btns .btn:hover { background: var(--app-primary-hover); transform: translateY(-1px); }
     
     /* Counter Clock */
     .counter-clock {
-        color: #1e293b;
+        color: var(--app-text-1);
         padding: 5px 15px;
         font-family: 'Inter', sans-serif;
         font-weight: 800;
-        font-size: 1.4rem;
+        font-size: var(--fs-4xl);
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -41,22 +41,22 @@
         align-items: center;
         flex-wrap: wrap;
         gap: 15px;
-        background: #f8fafc;
-        border-bottom: 1px solid #e2e8f0;
+        background: var(--app-bg);
+        border-bottom: 1px solid var(--app-border);
     }
-    .filter-btn { background: var(--accent-color); color: white; border-radius: 6px; font-weight: 600; padding: 6px 14px; border: none; font-size: 0.8rem; display: flex; align-items: center; gap: 6px; transition: 0.2s; }
-    .filter-btn:hover { background: #e03d4b; color: white; }
+    .filter-btn { background: var(--accent-color); color: white; border-radius: 6px; font-weight: 600; padding: 6px 14px; border: none; font-size: var(--fs-md); display: flex; align-items: center; gap: 6px; transition: 0.2s; }
+    .filter-btn:hover { background: var(--app-primary-hover); color: white; }
     
-    .status-legend { display: flex; gap: 15px; align-items: center; font-size: 0.75rem; font-weight: 600; color: #64748b; }
+    .status-legend { display: flex; gap: 15px; align-items: center; font-size: var(--fs-sm); font-weight: 600; color: var(--app-text-3); }
     .status-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; margin-right: 5px; }
-    .status-toggle { background: #e2e8f0; color: #64748b; padding: 4px 12px; border-radius: 15px; border: none; font-weight: 600; font-size: 0.75rem; display: flex; align-items: center; gap: 6px; }
+    .status-toggle { background: var(--app-surface-3); color: var(--app-text-3); padding: 4px 12px; border-radius: 15px; border: none; font-weight: 600; font-size: var(--fs-sm); display: flex; align-items: center; gap: 6px; }
     
     /* Floor Plan */
-    .floor-plan-select { font-size: 0.8rem; border: 1px solid #e2e8f0; border-radius: 6px; padding: 4px 8px; background: white; font-weight: 600; color: #334155; outline: none; }
+    .floor-plan-select { font-size: var(--fs-md); border: 1px solid var(--app-border); border-radius: 6px; padding: 4px 8px; background: var(--app-surface); font-weight: 600; color: var(--app-text-2); outline: none; }
     
     /* Table Grid */
     .table-section { padding: 20px; }
-    .section-title { font-weight: 700; color: #1e293b; margin-bottom: 15px; font-size: 1.05rem; display: flex; align-items: center; }
+    .section-title { font-weight: 700; color: var(--app-text-1); margin-bottom: 15px; font-size: var(--fs-xl); display: flex; align-items: center; }
     .section-title::before { content: ""; display: inline-block; width: 4px; height: 18px; background: var(--accent-color); border-radius: 4px; margin-right: 8px; }
     
     .table-grid {
@@ -66,28 +66,41 @@
     }
     .table-box {
         border-radius: 12px;
-        height: 100px;
+        min-height: 112px;
+        padding: 8px 4px;
         display: flex;
         flex-direction: column;
         justify-content: center;
         align-items: center;
         font-weight: 700;
-        font-size: 0.9rem;
+        font-size: var(--fs-lg);
         cursor: pointer;
         position: relative;
-        color: #334155;
-        border: 2px dashed #cbd5e1;
+        color: var(--app-text-2);
+        border: 2px dashed var(--app-border-strong);
         transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-        background: #f8fafc;
+        background: var(--app-bg);
         text-decoration: none;
     }
-    .table-box:hover { transform: translateY(-4px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); border-color: #94a3b8; color: #1e293b; }
+    .table-box:hover { transform: translateY(-4px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); border-color: #94a3b8; color: var(--app-text-1); }
     
     /* Status Colors */
     .table-box.running { background: #bae6fd; border: 2px solid #7dd3fc; border-style: solid; }
     .table-box.printed { background: #bbf7d0; border: 2px solid #86efac; border-style: solid; }
     .table-box.paid { background: #fef08a; border: 2px solid #fde047; border-style: solid; }
     .table-box.kot { background: #fef08a; border: 2px solid #fde047; border-style: solid; }
+    /* Status tiles keep their pastel colours in both themes, so their text stays dark */
+    .table-box.reserved { background: #ddd6fe; border: 2px solid #c4b5fd; }
+    .table-box.running, .table-box.printed, .table-box.paid, .table-box.kot, .table-box.reserved { color: #1e293b; }
+    .table-box:is(.running, .printed, .paid, .reserved) .table-time { color: #475569; }
+    /* The whole tile opens the POS for this table; the small buttons lie on top of it */
+    .table-link { color: inherit; text-decoration: none; text-align: center; overflow-wrap: anywhere; padding: 0 6px; }
+    .table-link::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+    .table-box:has(.table-actions-always) { padding-bottom: 36px; }
+    .table-box .table-actions { z-index: 1; }
+    .table-actions button { border: 0; background: none; padding: 0; line-height: 1; }
+    .table-box:focus-within .table-actions { opacity: 1; }
+    @media (hover: none) { .table-box .table-actions { opacity: 1; } }
     
     .table-actions {
         position: absolute;
@@ -103,39 +116,40 @@
         backdrop-filter: blur(4px);
     }
     .table-box:hover .table-actions { opacity: 1; }
-    .table-actions i { font-size: 0.8rem; color: #475569; cursor: pointer; transition: 0.2s; }
+    .table-actions i { font-size: var(--fs-md); color: #334155; cursor: pointer; transition: 0.2s; }
     .table-actions i:hover { color: var(--accent-color); transform: scale(1.1); }
     .table-actions-always { opacity: 1; }
     
     .table-time {
-        font-size: 0.65rem;
-        color: #64748b;
+        font-size: var(--fs-2xs);
+        color: var(--app-text-3);
         margin-top: 4px;
         font-weight: 500;
     }
     .table-amount {
-        font-size: 0.75rem;
+        font-size: var(--fs-sm);
         color: #ef4444;
         font-weight: 800;
         margin-top: 2px;
     }
     .table-token {
-        font-size: 0.65rem;
+        font-size: var(--fs-2xs);
         font-weight: 700;
         margin-top: 4px;
         padding: 2px 6px;
         border-radius: 4px;
-        background: #f1f5f9;
-        color: #475569;
+        background: var(--app-surface-2);
+        color: var(--app-text-2);
     }
     .token-na {
-        background: #fee2e2;
-        color: #b91c1c;
+        background: var(--app-danger-muted);
+        color: var(--app-danger-text);
     }
 </style>
 @endsection
 
 @section("content")
+@php $canReserve = auth()->user()->canAny(['pos.use', 'tables.manage']); @endphp
 
 <div class="table-view-container mb-4">
     <!-- Sub Header -->
@@ -154,110 +168,111 @@
         </div>
     </div>
 
-    @php
-        $floorPlans = app('tenant')->floor_plans ?: [
-            ['name' => 'Main Hall (A/C)', 'start' => 1, 'end' => 15],
-            ['name' => 'Outdoor (Non A/C)', 'start' => 16, 'end' => 25],
-            ['name' => 'Bar', 'start' => 26, 'end' => 30]
-        ];
-    @endphp
-
     <!-- Filters -->
     <div class="table-filters">
         <div class="d-flex gap-2">
-            <button class="filter-btn"><i class="fas fa-calendar-check fa-sm"></i> Reservation</button>
-            <button class="filter-btn"><i class="fas fa-qrcode fa-sm"></i> Contactless</button>
+            @if($canReserve)
+                <button type="button" class="filter-btn" onclick="openReserve()"><i class="fas fa-calendar-check fa-sm"></i> Reservation</button>
+            @endif
+            @can('tables.manage')
+                <a class="filter-btn text-decoration-none" href="{{ route('tables.manage') }}" target="_blank"><i class="fas fa-qrcode fa-sm"></i> Contactless</a>
+            @endcan
         </div>
         <div class="status-legend d-none d-lg-flex">
             <div><span class="status-dot bg-light border"></span> Blank</div>
             <div><span class="status-dot bg-info"></span> Running</div>
             <div><span class="status-dot bg-success"></span> Preparing / Ready</div>
             <div><span class="status-dot bg-warning"></span> Paid</div>
+            <div><span class="status-dot" style="background: #c4b5fd;"></span> Reserved</div>
         </div>
         <div class="d-flex align-items-center gap-2">
-            <span class="small fw-bold text-muted" style="font-size: 0.75rem;">Floor Plan</span>
+            <span class="small fw-bold text-muted fs-sm">Floor Plan</span>
             <select class="floor-plan-select" id="floorPlanSelect">
                 <option value="all">All Layouts</option>
-                @foreach($floorPlans as $index => $plan)
-                    @if(!isset($plan['is_deleted']) || !$plan['is_deleted'])
-                        <option value="floor-{{ $index }}">{{ $plan['name'] }}</option>
-                    @endif
+                @foreach($sections->keys() as $section)
+                    <option value="{{ $section }}">{{ $section }}</option>
                 @endforeach
             </select>
         </div>
     </div>
 
-    @php
-        // Helper function to get table state and order details
-        function getTableState($tableNumber, $activeOrders) {
-            $order = $activeOrders->get((string)$tableNumber);
-            if (!$order) return ['class' => 'blank', 'order' => null];
-            
-            $statusClass = 'running';
-            if (in_array($order->status, ['Preparing', 'Ready'])) {
-                $statusClass = 'printed';
-            }
-            if ($order->payment_status === 'Paid') {
-                $statusClass = 'paid';
-            }
-            return ['class' => $statusClass, 'order' => $order];
-        }
-    @endphp
-
     <!-- Table Sections -->
-    @foreach($floorPlans as $index => $plan)
-        @if(isset($plan['is_deleted']) && $plan['is_deleted'])
-            @continue
-        @endif
-        <div class="table-section floor-section border-top" id="floor-{{ $index }}">
-        <div class="section-title">{{ $plan['name'] }}</div>
-        <div class="table-grid">
-            @for($i = $plan['start']; $i <= $plan['end']; $i++)
-                @php $state = getTableState($i, $activeOrders); @endphp
-                
-                <a href="{{ route('pos.index') }}?table={{ $i }}" class="table-box {{ $state['class'] }}">
-                    Table {{ $i }}
-                    @if($state['order'])
-                        <div class="table-token {{ !$state['order']->token_number ? 'token-na' : '' }}">T #{{ $state['order']->token_number ?? 'N/A' }}</div>
-                        <div class="table-time">{{ \Carbon\Carbon::parse($state['order']->created_at)->diffForHumans() }}</div>
-                        <div class="table-amount">₹{{ number_format($state['order']->grand_total, 0) }}</div>
-                        <div class="table-actions table-actions-always" onclick="event.preventDefault(); window.open('{{ route('orders.invoice', $state['order']->id) }}', '_blank')">
-                            <i class="fas fa-print" title="Print Bill"></i>
-                            <i class="fas fa-eye" title="View Details" onclick="event.stopPropagation(); window.location.href='{{ route('orders.show', $state['order']->id) }}'"></i>
-                        </div>
-                    @else
-                        <div class="table-actions">
-                            <i class="fas fa-plus-circle text-success" title="New Order"></i>
-                        </div>
-                    @endif
-                </a>
-            @endfor
-        </div>
-    </div>
-    @endforeach
+    <div id="tableBoard">@include('tables.board')</div>
 </div>
+
+@if($canReserve)
+<div class="modal fade" id="reserveModal" tabindex="-1" aria-labelledby="reserveTitle">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <form class="modal-content border-0 shadow-lg" id="reserveForm">
+            <div class="modal-header border-0 pb-0 pt-4 px-4">
+                <h5 class="modal-title fw-bold" id="reserveTitle">Reserve a Table</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <label class="small fw-bold text-muted text-uppercase mb-1" for="reserveTable">Table</label>
+                <select class="form-select mb-3" id="reserveTable" required></select>
+                <label class="small fw-bold text-muted text-uppercase mb-1" for="reserveFor">For (optional)</label>
+                <input type="text" class="form-control" id="reserveFor" maxlength="100" placeholder="e.g. Sharma, 8 pm, 4 people">
+            </div>
+            <div class="modal-footer border-0 pt-0 px-4 pb-4">
+                <button type="submit" class="btn btn-primary w-100">Reserve</button>
+            </div>
+        </form>
+    </div>
+</div>
+@endif
 
 @endsection
 
 @section("scripts")
 <script>
-    // Refresh table status periodically (every 30 seconds)
-    setTimeout(function() {
-        location.reload();
-    }, 30000);
+    const board = document.getElementById('tableBoard');
+    const floorSelect = document.getElementById('floorPlanSelect');
 
     // Floor Plan Filtering
-    document.getElementById('floorPlanSelect').addEventListener('change', function() {
-        const selected = this.value;
-        const sections = document.querySelectorAll('.floor-section');
-        
-        sections.forEach(section => {
-            if (selected === 'all' || section.id === selected) {
-                section.style.display = 'block';
-            } else {
-                section.style.display = 'none';
-            }
+    function showSections() {
+        board.querySelectorAll('.floor-section').forEach(section => {
+            section.style.display = floorSelect.value === 'all' || section.dataset.section === floorSelect.value ? '' : 'none';
         });
+    }
+    floorSelect.addEventListener('change', showSections);
+
+    // Only the tables are refreshed, and only when something changed
+    const feed = AppRealtime.subscribe('tables', {
+        url: @json(route('tables.poll', [], false)),
+        onData: data => { board.innerHTML = data.html; showSections(); }
+    });
+
+    function openReserve(id = null) {
+        const free = [...board.querySelectorAll('.table-box.blank [onclick^="openReserve("]')]
+            .map(b => [b.getAttribute('onclick').match(/\d+/)[0], b.closest('.table-box').querySelector('.table-link').textContent + ' · ' + b.closest('.floor-section').dataset.section]);
+        if (!free.length) return showToast('info', 'No free table', 'Every table is occupied or reserved.');
+        $('#reserveTable').empty().append(free.map(([value, text]) => new Option(text, value)));
+        if (id) $('#reserveTable').val(id);
+        $('#reserveFor').val('');
+        bootstrap.Modal.getOrCreateInstance('#reserveModal').show();
+    }
+
+    async function reserveTable(id, reserved, reservedFor = '') {
+        try {
+            const response = await fetch(`${@json(route('tables.index', [], false))}/${id}/reserve`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
+                body: JSON.stringify({ reserved, reserved_for: reservedFor })
+            });
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            feed.refresh();
+            return true;
+        } catch (error) {
+            showAlert('error', 'Not saved', 'Please check your connection, reload the page and try again.');
+        }
+    }
+
+    $('#reserveForm').on('submit', async function (e) {
+        e.preventDefault();
+        const button = $(this).find('[type=submit]').prop('disabled', true);
+        if (await reserveTable($('#reserveTable').val(), 1, $('#reserveFor').val())) bootstrap.Modal.getInstance('#reserveModal').hide();
+        button.prop('disabled', false);
     });
 
     function toggleFullScreen() {

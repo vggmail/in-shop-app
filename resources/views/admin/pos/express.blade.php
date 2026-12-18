@@ -5,24 +5,24 @@
         /* Hide Sidebar and topbar for Express POS */
         #admin-sidebar, .sidebar-overlay, .top-navbar { display: none !important; }
         .col.main-content { margin-left: 0 !important; width: 100vw !important; max-width: 100vw !important; padding: 0 !important; }
-        body { overflow-x: hidden; background: #f8fafc; }
+        body { overflow-x: hidden; background: var(--app-bg); }
         
         /* Light Theme Top Bar (Standard POS style but with KDS features) */
-        .express-topbar { background: #fff; color: #1e293b; padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; width: 100%; box-shadow: 0 2px 10px rgba(0,0,0,0.02); }
-        .express-brand { font-weight: 800; font-size: 1.1rem; color: #1e293b; }
-        .express-clock { font-size: 1.2rem; font-weight: 700; color: #ff4757; }
-        .btn-exit-express { background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0; padding: 6px 16px; border-radius: 8px; text-decoration: none; font-size: 0.8rem; font-weight: 700; }
-        .btn-exit-express:hover { color: #1e293b; background: #e2e8f0; }
+        .express-topbar { background: var(--app-surface); color: var(--app-text-1); padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--app-border); width: 100%; box-shadow: 0 2px 10px rgba(0,0,0,0.02); }
+        .express-brand { font-weight: 800; font-size: var(--fs-2xl); color: var(--app-text-1); }
+        .express-clock { font-size: var(--fs-3xl); font-weight: 700; color: var(--app-primary); }
+        .btn-exit-express { background: var(--app-surface-2); color: var(--app-text-3); border: 1px solid var(--app-border); padding: 6px 16px; border-radius: 8px; text-decoration: none; font-size: var(--fs-md); font-weight: 700; }
+        .btn-exit-express:hover { color: var(--app-text-1); background: var(--app-surface-3); }
 
         .express-content-wrapper { padding: 25px; }
         
         .item-card {
             cursor: pointer;
             transition: all 0.2s;
-            border: 1px solid #e2e8f0;
+            border: 1px solid var(--app-border);
             border-radius: 15px;
             box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
-            background: #fff;
+            background: var(--app-surface);
             position: relative;
             overflow: hidden;
             padding: 15px !important;
@@ -31,15 +31,15 @@
         .item-card:hover {
             transform: translateY(-5px);
             box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
-            border-color: #ff4757;
+            border-color: var(--app-primary);
         }
 
         .item-name {
             font-weight: 700;
-            color: #1e293b;
-            font-size: 0.85rem;
+            color: var(--app-text-1);
+            font-size: var(--fs-base);
             margin-bottom: 5px;
-            height: 2.4em;
+            height: 2.4em; line-height: 1.2; /* exactly two lines */
             display: -webkit-box;
             -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;
@@ -47,26 +47,26 @@
         }
 
         .item-price {
-            color: #ff4757;
+            color: var(--app-primary);
             font-weight: 800;
-            font-size: 0.9rem;
+            font-size: var(--fs-lg);
         }
 
         .nav-pills .nav-link {
             border-radius: 10px;
             font-weight: 600;
             padding: 8px 16px;
-            color: #64748b;
-            background: #fff;
+            color: var(--app-text-3);
+            background: var(--app-surface);
             margin-right: 8px;
-            border: 1px solid #e2e8f0;
+            border: 1px solid var(--app-border);
             white-space: nowrap;
         }
 
         .nav-pills .nav-link.active {
-            background-color: #ff4757;
+            background-color: var(--app-primary);
             color: white;
-            border-color: #ff4757;
+            border-color: var(--app-primary);
             box-shadow: 0 4px 12px rgba(255, 71, 87, 0.2);
         }
 
@@ -78,12 +78,12 @@
             display: flex;
             flex-direction: column;
             height: calc(100vh - 120px);
-            background: #fff;
+            background: var(--app-surface);
         }
 
         .order-type-pills {
             display: flex;
-            background: #f1f5f9;
+            background: var(--app-surface-2);
             padding: 4px;
             border-radius: 12px;
             margin-bottom: 15px;
@@ -95,9 +95,9 @@
             background: transparent;
             padding: 8px;
             border-radius: 8px;
-            font-size: 0.8rem;
+            font-size: var(--fs-md);
             font-weight: 700;
-            color: #64748b;
+            color: var(--app-text-3);
             transition: 0.2s;
         }
 
@@ -111,42 +111,42 @@
             grid-template-columns: 1.2fr 1fr;
             gap: 12px;
             padding: 20px;
-            background: #fff;
-            border-top: 1px solid #f1f5f9;
+            background: var(--app-surface);
+            border-top: 1px solid var(--app-border);
         }
 
         .btn-place-order {
-            background: #ff4757;
+            background: var(--app-primary);
             color: #fff;
             border: none;
             border-radius: 12px;
             padding: 12px;
             font-weight: 700;
-            font-size: 0.9rem;
+            font-size: var(--fs-lg);
             transition: 0.2s;
             box-shadow: 0 4px 12px rgba(255, 71, 87, 0.2);
         }
         .btn-place-order:hover { background: #ff2e44; transform: translateY(-1px); }
 
         .payment-select {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
+            background: var(--app-bg);
+            border: 1px solid var(--app-border);
             border-radius: 12px;
             padding: 12px;
             font-weight: 600;
-            font-size: 0.85rem;
-            color: #1e293b;
+            font-size: var(--fs-base);
+            color: var(--app-text-1);
         }
 
         /* Modal styling */
         .modal-content { border-radius: 20px; border: none; }
         .variant-btn, .extra-btn { 
-            border: 1px solid #f1f5f9; 
+            border: 1px solid var(--app-border); 
             border-radius: 10px; 
             padding: 12px; 
             text-align: left; 
             width: 100%;
-            background: #f8fafc;
+            background: var(--app-bg);
             font-weight: 600;
             margin-bottom: 8px;
             transition: 0.2s;
@@ -176,7 +176,7 @@
     <div class="express-brand d-flex align-items-center gap-3">
         <span><i class="fas fa-bolt text-warning me-2"></i>Express POS</span>
         @if(isset($activeHappyHour))
-            <span class="badge bg-danger px-3 py-2 rounded-pill pulse-dot" style="font-size: 0.75rem;">
+            <span class="badge bg-danger px-3 py-2 rounded-pill pulse-dot fs-sm">
                 <i class="fas fa-glass-martini-alt me-1"></i> Happy Hour Live: {{ floatval($activeHappyHour->discount_percent) }}% OFF!
             </span>
         @endif
@@ -197,6 +197,7 @@
             </div>
         </div>
 
+        <x-food-filter :items="$items" class="mb-3" />
         <ul class="nav nav-pills mb-4 overflow-auto flex-nowrap pb-2" id="pills-tab">
             <li class="nav-item">
                 <button class="nav-link active" onclick="filterCat('all', this)">
@@ -212,13 +213,13 @@
 
         <div class="item-grid row g-3 row-cols-xl-5 row-cols-lg-4 row-cols-md-3 row-cols-2">
             @foreach($items as $item)
-                <div class="col item-node cat-{{ $item->category_id }}" data-name="{{ strtolower($item->name) }}">
+                <div class="col item-node cat-{{ $item->category_id }}" data-food="{{ $item->food_type }}" data-name="{{ strtolower($item->name) }}">
                     <div class="card item-card text-center p-3 h-100" onclick="handleItemClick({{ json_encode($item) }})">
                         <div class="bg-light rounded-3 p-3 mb-2 position-relative">
-                            <i class="fas fa-star text-warning position-absolute top-0 start-0 m-2" style="font-size: 0.7rem;"></i>
+                            <i class="fas fa-star text-warning position-absolute top-0 start-0 m-2 fs-xs"></i>
                             <i class="fas fa-utensils fa-2x text-success"></i>
                         </div>
-                        <div class="item-name">{{ $item->name }}</div>
+                        <div class="item-name"><span><x-food-mark :type="$item->food_type" /> {{ $item->name }}</span></div>
                         <div class="item-price">₹{{ number_format($item->price, 0) }}</div>
                         <div class="progress mt-2" style="height: 3px;">
                             <div class="progress-bar bg-success" style="width: 80%"></div>
@@ -246,7 +247,7 @@
 
                 <div class="row g-2 mb-3">
                     <div class="col-6 position-relative">
-                        <label class="small fw-bold text-muted text-uppercase mb-1 d-block" style="font-size: 0.6rem;">CUSTOMER (OPTIONAL)</label>
+                        <label class="small fw-bold text-muted text-uppercase mb-1 d-block fs-2xs">CUSTOMER (OPTIONAL)</label>
                         <div class="input-group input-group-sm rounded-pill border overflow-hidden bg-white">
                             <span class="input-group-text bg-white border-0"><i class="fas fa-user text-muted"></i></span>
                             <input type="text" id="customer_phone" class="form-control border-0 shadow-none" placeholder="Phone..." autocomplete="off">
@@ -256,11 +257,12 @@
                         <input type="hidden" id="selected_customer_id">
                     </div>
                     <div class="col-3">
-                        <label class="small fw-bold text-muted text-uppercase mb-1" style="font-size: 0.6rem;">TABLE</label>
-                        <input type="text" id="table_number" class="form-control form-control-sm rounded-pill border text-center" placeholder="No">
+                        <label class="small fw-bold text-muted text-uppercase mb-1 fs-2xs">TABLE</label>
+                        @include('tables.names')
+                        <input type="text" id="table_number" list="tableNames" maxlength="30" autocomplete="off" class="form-control form-control-sm rounded-pill border text-center" placeholder="No">
                     </div>
                     <div class="col-3">
-                        <label class="small fw-bold text-muted text-uppercase mb-1" style="font-size: 0.6rem;">COUPON CODE</label>
+                        <label class="small fw-bold text-muted text-uppercase mb-1 fs-2xs">COUPON CODE</label>
                         <input type="text" id="coupon_code" class="form-control form-control-sm rounded-pill border text-center" placeholder="...">
                     </div>
                 </div>
@@ -284,7 +286,7 @@
                 </div>
                 <div class="d-flex justify-content-between align-items-center mb-4 pt-3 border-top">
                     <span class="h5 fw-bold mb-0 text-dark">Total Payable</span>
-                    <span class="h4 fw-bold text-primary mb-0" id="cart-total" style="font-size: 1.8rem;">₹0.00</span>
+                    <span class="h4 fw-bold text-primary mb-0 fs-6xl" id="cart-total">₹0.00</span>
                 </div>
 
                 <div class="express-checkout-btns">
@@ -320,6 +322,8 @@
                     <div id="m_variants_list"></div>
                 </div>
 
+                <div id="m_modifiers"></div>
+
                 <div id="extrasBox" class="mb-4 d-none">
                     <label class="small fw-bold mb-2 text-muted text-uppercase">Add Extras</label>
                     <div id="m_extras_list" class="row g-2"></div>
@@ -351,7 +355,9 @@
 @endsection
 
 @section("scripts")
+<script src="{{ asset('js/modifiers.js') }}?v={{ @filemtime(public_path('js/modifiers.js')) }}"></script>
 <script>
+    window.itemModifiers = {{ Js::from($items->mapWithKeys(fn($x) => [$x->id => $x->modifierMenu()])->filter()) }};
     function updateClock() {
         const now = new Date();
         const clock = document.getElementById('express-clock');
@@ -384,8 +390,8 @@
                     html += `<div class="p-2 border-bottom pointer cust-item" style="cursor:pointer;" 
                         onclick="selectCustomer('${c.id}', '${c.phone}')"
                         data-id="${c.id}" data-phone="${c.phone}">
-                        <div class="fw-bold" style="font-size: 0.8rem; color:#1e293b;">${c.name}</div>
-                        <div class="small text-muted" style="font-size: 0.7rem;">${c.phone}</div>
+                        <div class="fw-bold" style="font-size: var(--fs-md); color:var(--app-text-1);">${c.name}</div>
+                        <div class="small text-muted fs-xs">${c.phone}</div>
                     </div>`;
                 });
             }
@@ -445,7 +451,7 @@
     }
 
     function handleItemClick(item) {
-        if ((item.variants && item.variants.length > 0) || (item.extras && item.extras.length > 0)) {
+        if ((item.variants && item.variants.length > 0) || (item.extras && item.extras.length > 0) || itemModifiers[item.id]) {
             openItemModal(item);
         } else {
             addToCart({
@@ -485,6 +491,7 @@
             vList.innerHTML = html;
         } else {
             vBox.classList.add('d-none');
+            vList.innerHTML = ''; // or the size chosen for the previous item would still count
         }
 
         // Extras
@@ -502,8 +509,10 @@
             eList.innerHTML = html;
         } else {
             eBox.classList.add('d-none');
+            eList.innerHTML = '';
         }
 
+        AppModifiers.render('#m_modifiers', itemModifiers[item.id], { title: 'small fw-bold mb-2 text-muted text-uppercase', list: 'row g-2', option: 'col-6', label: 'extra-btn' }, calcModalPrice);
         calcModalPrice();
         new bootstrap.Modal(document.getElementById('itemModal')).show();
     }
@@ -518,12 +527,13 @@
     function calcModalPrice() {
         const vEl = document.querySelector('.m_variant_sel:checked');
         const base = vEl ? parseFloat(vEl.getAttribute('data-price')) : parseFloat(document.getElementById('m_base_price').value);
-        let extraTotal = 0;
+        let extraTotal = AppModifiers.total();
         document.querySelectorAll('.m_extra_cb:checked').forEach(cb => extraTotal += parseFloat(cb.getAttribute('data-price')));
         document.getElementById('m_total_price').textContent = ((base + extraTotal) * posModalQty).toFixed(2);
     }
 
     function addConfiguredItem() {
+        if (!AppModifiers.valid()) return;
         const id = document.getElementById('m_item_id').value;
         const name = document.getElementById('m_item_name').value;
         const vEl = document.querySelector('.m_variant_sel:checked');
@@ -534,6 +544,7 @@
         document.querySelectorAll('.m_extra_cb:checked').forEach(cb => {
             selExtras.push({ id: cb.value, name: cb.getAttribute('data-name'), price: cb.getAttribute('data-price') });
         });
+        selExtras.unshift(...AppModifiers.selected());
 
         const finalPrice = parseFloat(document.getElementById('m_total_price').textContent) / posModalQty;
 
@@ -550,7 +561,7 @@
     }
 
     function addToCart(item) {
-        const itemHash = item.id + '-' + (item.variant_id || '0') + '-' + item.extras.map(e => e.id).sort().join(',');
+        const itemHash = item.id + '-' + (item.variant_id || '0') + '-' + item.extras.map(e => e.option_id ? 'o' + e.option_id : e.id).sort().join(',');
         const existing = cart.find(i => i.hash === itemHash);
         if (existing) existing.qty += item.qty;
         else cart.push({ ...item, hash: itemHash });
@@ -586,7 +597,8 @@
             list.innerHTML += `
                 <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
                     <div>
-                        <div class="fw-bold" style="font-size:0.85rem;">${item.name}</div>
+                        <div class="fw-bold fs-base">${item.name}</div>
+                        ${(item.extras || []).length ? `<div class="small text-muted">${item.extras.map(e => { const t = document.createElement('i'); t.textContent = e.name; return t.innerHTML; }).join(', ')}</div>` : ''}
                         <div class="small text-muted">₹${item.price} x ${item.qty}</div>
                     </div>
                     <div class="d-flex align-items-center gap-2">
@@ -628,7 +640,7 @@
                 price: i.price,
                 quantity: i.qty,
                 total: i.price * i.qty,
-                extras: i.extras.map(e => ({ id: e.id, price: e.price }))
+                extras: AppModifiers.payload(i.extras)
             }))
         };
 
@@ -637,19 +649,32 @@
 
         fetch("{{ route('pos.store') }}", {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json',
+                'Idempotency-Key': AppIdempotency.key('express-pos'), // retries return the same order
+            },
             body: JSON.stringify(data)
         })
-        .then(r => r.json())
+        .then(r => { if (r.status === 409) AppIdempotency.reset('express-pos'); return r.json(); })
         .then(res => {
             if (res.status) {
+                AppIdempotency.reset('express-pos');
                 showSuccess(res.data.token_number);
                 const printUrl = "{{ url('cp/orders') }}/" + res.order_id + "/invoice";
                 window.open(printUrl, 'POS_Invoice', 'width=450,height=700,top=50,left=50,toolbar=no,menubar=no,scrollbars=yes,resizable=yes');
             } else {
+                // The menu changed while this screen was open: show the right prices
+                if (res.code === 'price_changed') {
+                    res.data.lines.forEach((line, i) => { if (cart[i]) cart[i].price = line.price; });
+                    renderCart();
+                }
                 alert('Error: ' + res.message);
                 btns.forEach(b => b.disabled = false);
             }
+        })
+        .catch(() => {
+            alert('Network error: the order may not have been placed. Tap again to retry; it will not be placed twice.');
+            btns.forEach(b => b.disabled = false);
         });
     }
 

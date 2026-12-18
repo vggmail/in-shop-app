@@ -4,18 +4,18 @@
 
 @section('styles')
 <style>
-    .cds-topbar { background: #fff; border-bottom: 1px solid #e2e8f0; }
-    .badge-ready { background: #dcfce7; color: #15803d; animation: pulse-green 1.5s infinite; }
+    .cds-topbar { background: var(--app-surface); border-bottom: 1px solid var(--app-border); }
+    .badge-ready { background: var(--app-success-muted); color: var(--app-success-text); animation: pulse-green 1.5s infinite; }
     @keyframes pulse-green { 0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.2); } 70% { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); } 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); } }
-    .card-ready { border-color: #22c55e !important; background: #f0fdf4 !important; }
-    .btn-pay { background: #f59e0b; color: #fff; border: none; padding: 10px; border-radius: 8px; font-weight: bold; flex: 1; transition: 0.2s; }
-    .btn-pay:hover { background: #d97706; transform: translateY(-1px); }
-    .btn-complete { background: #22c55e; color: #fff; border: none; padding: 10px; border-radius: 8px; font-weight: bold; flex: 1; transition: 0.2s; }
-    .btn-complete:hover { background: #16a34a; transform: translateY(-1px); }
-    .payment-badge { font-size: 0.65rem; padding: 2px 6px; border-radius: 4px; font-weight: bold; margin-left: 5px; }
-    .payment-paid { background: #dcfce7; color: #166534; }
-    .payment-pending { background: #fee2e2; color: #991b1b; }
-    .text-white { color: #1e293b !important; }
+    .card-ready { border-color: var(--app-success) !important; background: var(--app-success-subtle) !important; }
+    .btn-pay { background: var(--app-warning-muted); color: var(--app-warning-text); border: 1px solid color-mix(in srgb, var(--app-warning) 45%, transparent); padding: 10px; border-radius: 8px; font-weight: bold; flex: 1; transition: 0.2s; }
+    .btn-pay:hover { background: var(--app-warning-solid); color: #fff; transform: translateY(-1px); }
+    .btn-complete { background: var(--app-success-solid); color: #fff; border: none; padding: 10px; border-radius: 8px; font-weight: bold; flex: 1; transition: 0.2s; }
+    .btn-complete:hover { background: #15803d; transform: translateY(-1px); }
+    .payment-badge { font-size: var(--fs-2xs); padding: 2px 6px; border-radius: 4px; font-weight: bold; margin-left: 5px; }
+    .payment-paid { background: var(--app-success-muted); color: var(--app-success-text); }
+    .payment-pending { background: var(--app-danger-muted); color: var(--app-danger-text); }
+    .text-white { color: var(--app-text-1) !important; }
 </style>
 @endsection
 
@@ -127,6 +127,7 @@
     }
 
     function filterCDS(filter, btn) {
+        sessionStorage.setItem('cds-filter', filter);
         document.querySelectorAll('.kds-filter-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         document.querySelectorAll('.kds-card').forEach(card => {
@@ -135,20 +136,40 @@
         });
     }
 
-    // Auto-poll for CDS
-    function pollCDS() {
-        fetch('/cp/cds/poll')
-        .then(r => r.json())
-        .then(data => {
-            // Very basic sync - if new orders found, reload or append
-            // For now, let's just refresh if counts differ for simplicity in this demo
-            // or we can implement full DOM diffing if needed.
-            const currentCount = document.querySelectorAll('.kds-card').length;
-            if (data.orders.length > currentCount) {
-                location.reload(); 
+    // Live sync (shared poller, see public/js/realtime.js). Before, the counter
+    // only reloaded when the number of orders grew, so an order marked Ready in
+    // the kitchen, paid or cancelled elsewhere did not show here.
+    function syncCDS(data) {
+        const live = new Map(data.orders.map(o => [String(o.id), o]));
+        let needsReload = false, removed = 0;
+
+        document.querySelectorAll('.kds-card[id^="cds-card-"]').forEach(card => {
+            const order = live.get(card.id.replace('cds-card-', ''));
+            if (!order) {
+                card.remove(); // handed over / cancelled elsewhere
+                removed++;
+            } else if (card.getAttribute('data-status') !== order.status
+                    || card.getAttribute('data-payment') !== order.payment_status) {
+                needsReload = true; // e.g. kitchen marked it Ready
             }
         });
+        data.orders.forEach(o => {
+            if (!document.getElementById('cds-card-' + o.id)) needsReload = true; // new order
+        });
+
+        if (needsReload) {
+            location.reload(); // cards are rendered by the server; the filter is kept below
+        } else if (removed > 0) {
+            checkEmpty(); // last card gone: show the empty state once
+        }
     }
-    setInterval(pollCDS, 5000);
+    const cdsFeed = AppRealtime.subscribe('cds', { url: @json(route('cds.poll', [], false)), onData: syncCDS });
+
+    // Keep the chosen filter across the reloads above
+    (function () {
+        const saved = sessionStorage.getItem('cds-filter');
+        const btn = saved && [...document.querySelectorAll('.kds-filter-btn')].find(b => b.getAttribute('onclick').includes("'" + saved + "'"));
+        if (btn) filterCDS(saved, btn);
+    })();
 </script>
 @endsection

@@ -2,240 +2,279 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>{{ $tenant_info->name ?? 'Fast Food Hub' }} - Fresh Burgers, Pizza & More | Order Online</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
-    <meta name="theme-color" content="#ff4757">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <meta name="theme-color" content="#ffffff">
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
     <link rel="manifest" href="{{ asset('manifest.json') }}">
-    
+
     <style>
-        :root { --primary: #ff4757; --dark: #2f3542; --light: #f1f2f6; --accent: #ff6b81; }
-        body { font-family: "Outfit", sans-serif; background-color: #f8f9fa; color: var(--dark); overflow-x: hidden; padding-bottom: 90px; }
-        .hero { background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6)), url("https://images.unsplash.com/photo-1513104890138-7c749659a591?w=800"); background-size: cover; height: 180px; border-radius: 0 0 40px 40px; display: flex; align-items: center; justify-content: center; text-align: center; color: white; position: relative; margin-bottom: 20px; box-shadow: 0 10px 20px rgba(0,0,0,0.1); }
-        .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: white; height: 75px; display: flex; align-items: center; justify-content: space-around; border-top: 1px solid #eee; border-radius: 30px 30px 0 0; box-shadow: 0 -5px 25px rgba(0,0,0,0.05); z-index: 1050; padding: 0 10px; }
-        .nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #999; text-decoration: none; font-size: 10px; font-weight: 600; width: 60px; height: 60px; transition: 0.3s; }
-        .nav-item.active { color: var(--primary); }
-        .nav-item.active i { font-size: 19px; }
-        .nav-item i { font-size: 18px; margin-bottom: 2px; }
-        .category-pill { background: white; border: 1px solid #eee; padding: 8px 18px; border-radius: 30px; white-space: nowrap; cursor: pointer; transition: 0.3s; font-weight: 700; color: #555; box-shadow: 0 2px 5px rgba(0,0,0,0.02); font-size: 13px; }
-        .category-pill.active { background: var(--primary); color: white; border-color: var(--primary); box-shadow: 0 4px 10px rgba(255, 71, 87, 0.3); }
-        .food-card { border: none; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); overflow: hidden; height: 100%; transition: 0.3s; cursor: pointer; background: white; display: flex; flex-direction: column; }
-        .food-card:active { transform: scale(0.96); }
-        .food-img { height: 280px; background: #fafafa; display: flex; align-items: center; justify-content: center; color: #ddd; position: relative; flex-shrink: 0; }
-        .card-body { flex-grow: 1; display: flex; flex-direction: column; justify-content: space-between; }
-        .cart-float { position: fixed; bottom: 85px; left: 20px; right: 20px; background: var(--dark); color: white; padding: 10px 18px; border-radius: 50px; display: flex; justify-content: space-between; align-items: center; z-index: 1000; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 10px 30px rgba(0,0,0,0.15); display: none; }
-        .cart-float:active { transform: scale(0.98); }
-        .modal-content { border-radius: 35px; border: none; }
+        /* ─── DESIGN TOKENS ─── */
+        :root {
+            --brand: #D4145A; --brand-600: #B30F4B; --brand-50: #FDEEF3; --brand-rgb: 212, 20, 90;
+            --ink: #18181D; --muted: #8B8B96; --line: #E8E8EE; --bg: #F6F6F9; --surface: #FFFFFF;
+            --radius-lg: 18px; --radius-md: 14px;
+            --nav-h: 68px;
+            --bs-primary: #D4145A; --bs-primary-rgb: 212, 20, 90;
+            --bs-link-color: #D4145A; --bs-link-hover-color: #B30F4B;
+        }
+        .btn-primary {
+            --bs-btn-bg: var(--brand); --bs-btn-border-color: var(--brand);
+            --bs-btn-hover-bg: var(--brand-600); --bs-btn-hover-border-color: var(--brand-600);
+            --bs-btn-active-bg: var(--brand-600); --bs-btn-active-border-color: var(--brand-600);
+            --bs-btn-disabled-bg: var(--brand); --bs-btn-disabled-border-color: var(--brand);
+            --bs-btn-focus-shadow-rgb: var(--brand-rgb);
+        }
+        body { font-family: "Inter", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); overflow-x: hidden; padding-bottom: calc(var(--nav-h) + 96px); -webkit-font-smoothing: antialiased; }
+        .no-scrollbar { scrollbar-width: none; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
-        .coupon-pill { background: #fff5f5; border: 1px dashed var(--primary); padding: 5px 15px; border-radius: 12px; min-width: 155px; box-shadow: 2px 2px 10px rgba(0,0,0,0.02); }
-        .recent-card { width: 120px; background: white; border-radius: 20px; flex-shrink: 0; box-shadow: 0 4px 10px rgba(0,0,0,0.03); border: 1px solid #eee; text-align: center; padding: 12px; cursor: pointer; transition: 0.3s; }
-        .recent-card:active { transform: scale(0.95); }
-        .recent-card i { background: #fff1f2; color: var(--primary); width: 45px; height: 45px; border-radius: 14px; display: flex; align-items: center; justify-content: center; margin: 0 auto 8px; font-size: 18px; }
-        .whatsapp-float { position: fixed; bottom: 155px; right: 20px; background: #25d366; color: white; width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 28px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); z-index: 1000; text-decoration: none; transition: 0.3s; }
-        .whatsapp-float:hover { transform: scale(1.1); color: white; }
+        @media (max-width: 767.98px) { .app-shell { padding: 0 16px; } }
 
-        /* Premium Food Modal Styles */
-        .modal-food-img { height: 250px; border-radius: 25px; box-shadow: 0 15px 35px rgba(0,0,0,0.1); margin-top: -10px; }
-        .m-title { font-weight: 800; letter-spacing: -1px; font-size: 1.5rem; }
-        .m-desc-box { background: #fdf2f2; border-left: 4px solid var(--primary); padding: 15px; border-radius: 15px; }
-        .m-desc { color: #666; font-size: 13px; margin-bottom: 0; font-weight: 500; }
-        .modal-section-label { font-size: 11px; font-weight: 800; text-transform: uppercase; color: #adb5bd; letter-spacing: 1px; margin-bottom: 12px; display: block; }
-        .modal-close-btn {
-            position: absolute;
-            top: 20px;
-            right: 20px;
-            z-index: 1060;
-            background-color: rgba(255, 255, 255, 0.85);
-            border-radius: 50%;
-            padding: 10px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-            transition: all 0.2s ease-in-out;
-        }
-        .modal-close-btn:hover {
-            transform: scale(1.1);
-            background-color: rgba(255, 255, 255, 1);
-            box-shadow: 0 6px 16px rgba(0,0,0,0.2);
-        }
-        
-        .variant-btn, .extra-btn { transition: all 0.2s ease; border: 1.5px solid #eee !important; background: white !important; color: #444 !important; font-weight: 600 !important; font-size: 14px !important; }
-        .btn-check:checked + .variant-btn { border-color: var(--dark) !important; background: var(--dark) !important; color: white !important; box-shadow: 0 5px 15px rgba(0,0,0,0.1) !important; transform: translateY(-2px); }
-        .btn-check:checked + .extra-btn { border-color: var(--primary) !important; background: var(--primary) !important; color: white !important; box-shadow: 0 5px 15px rgba(255, 71, 87, 0.2) !important; transform: translateY(-2px); }
-        
-        .qty-box { background: #f8f9fa; border-radius: 50px; padding: 5px; box-shadow: inset 0 2px 5px rgba(0,0,0,0.05); width: 150px; }
-        .qty-btn { width: 40px; height: 40px; border-radius: 50% !important; display: flex; align-items: center; justify-content: center; background: white !important; border: 1px solid #eee !important; color: var(--dark) !important; box-shadow: 0 2px 5px rgba(0,0,0,0.05); transition: 0.2s; }
-        .qty-btn:active { transform: scale(0.9); }
-        
-        .add-to-cart-btn { background: var(--primary); border: none; padding: 16px; border-radius: 20px !important; font-weight: 800 !important; letter-spacing: 0.5px; transition: 0.3s; box-shadow: 0 10px 25px rgba(255, 71, 87, 0.3) !important; }
-        .add-to-cart-btn:hover { background: #ff3848; transform: translateY(-3px); box-shadow: 0 15px 30px rgba(255, 71, 87, 0.4) !important; }
-        .add-to-cart-btn:active { transform: translateY(-1px); }
+        /* ─── HEADER ─── */
+        .app-header { padding: 18px 0 4px; }
+        .brand-mark { font-weight: 800; font-style: italic; color: var(--brand); font-size: 20px; letter-spacing: -0.5px; line-height: 1; }
+        .brand-logo { height: 34px; max-width: 140px; object-fit: contain; border-radius: 8px; }
+        .steps { display: flex; align-items: center; }
+        .steps .dot { width: 9px; height: 9px; border-radius: 50%; background: #CACAD3; }
+        .steps .bar { width: 26px; height: 2px; background: #CACAD3; }
+        .steps .on { background: var(--brand); }
+        .page-greet { font-size: 13px; font-weight: 600; color: var(--brand); margin: 20px 0 4px; }
+        .page-title { font-size: 30px; font-weight: 800; letter-spacing: -1px; line-height: 1.12; margin: 0; }
+        .page-sub { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+        .info-card { margin-top: 18px; border: 1.5px solid var(--line); background: var(--surface); border-radius: var(--radius-lg); padding: 12px 12px 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .info-label { font-size: 12px; color: var(--muted); font-weight: 500; }
+        .info-value { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
+        .chip-action { color: var(--brand); background: var(--brand-50); font-weight: 700; font-size: 13px; padding: 9px 14px; border-radius: 999px; text-decoration: none; border: 0; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+        .chip-action:hover { color: var(--brand-600); }
 
-        .place-order-btn { background: #2ed573; border: none; padding: 16px; border-radius: 20px !important; font-weight: 800 !important; letter-spacing: 0.5px; transition: 0.3s; box-shadow: 0 10px 25px rgba(46, 213, 115, 0.3) !important; color: white !important; }
-        .place-order-btn:hover { background: #26af5c; transform: translateY(-3px); box-shadow: 0 15px 30px rgba(46, 213, 115, 0.4) !important; }
-        .place-order-btn:active { transform: translateY(-1px); }
+        /* ─── SECTIONS ─── */
+        .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 26px 0 12px; }
+        .section-title { font-size: 20px; font-weight: 700; letter-spacing: -0.4px; margin: 0; }
+        .section-meta { font-size: 12px; color: var(--brand); font-weight: 600; }
+        .h-scroll { display: flex; gap: 12px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; scroll-snap-type: x mandatory; }
+        .h-scroll > * { scroll-snap-align: start; }
+
+        /* ─── CATEGORY BAR ─── */
+        .cat-bar { position: sticky; top: 0; z-index: 20; background: var(--bg); margin: 0 -16px; padding: 8px 16px 10px; display: flex; gap: 8px; overflow-x: auto; }
+        body.banner-active .cat-bar { top: 56px; }
+        .category-pill { background: var(--surface); border: 1.5px solid var(--line); padding: 8px 16px; border-radius: 999px; white-space: nowrap; cursor: pointer; transition: background .2s, color .2s, border-color .2s; font-weight: 600; color: #4A4A55; font-size: 13px; user-select: none; }
+        .category-pill.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+
+        /* ─── PRODUCT CARDS ─── */
+        .food-card { background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius-lg); padding: 8px; height: 100%; display: flex; flex-direction: column; cursor: pointer; transition: transform .15s ease, box-shadow .2s ease; }
+        .food-card:active { transform: scale(0.97); }
+        @media (hover: hover) { .food-card:hover { box-shadow: 0 10px 28px rgba(20,20,30,.08); } }
+        .food-img { aspect-ratio: 4 / 3.2; border-radius: 12px; overflow: hidden; position: relative; background: #F0F0F4; display: flex; align-items: center; justify-content: center; color: #CDCDD5; flex-shrink: 0; }
+        .food-badge { position: absolute; top: 8px; left: 8px; background: #fff; color: var(--ink); font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,.12); display: inline-flex; align-items: center; gap: 4px; }
+        .food-badge i { color: var(--brand); font-size: 10px; }
+        .food-share { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,.95); color: #1FAF5A; display: flex; align-items: center; justify-content: center; font-size: 15px; text-decoration: none; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+        .food-body { padding: 10px 4px 2px; display: flex; flex-direction: column; flex: 1; }
+        .food-name { font-size: 15px; font-weight: 600; margin: 0 0 2px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .food-desc { font-size: 12px; color: var(--muted); margin: 0 0 8px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+        .food-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+        .price { font-size: 16px; font-weight: 700; letter-spacing: -0.3px; white-space: nowrap; }
+        .price-old { font-size: 11px; color: var(--muted); text-decoration: line-through; font-weight: 500; margin-left: 3px; }
+        .add-fab { width: 34px; height: 34px; border-radius: 50%; background: var(--brand); color: #fff; border: 0; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 14px; box-shadow: 0 4px 12px rgba(var(--brand-rgb), .3); }
+        .deal-card { flex: 0 0 172px; }
+        .deal-card .food-img { aspect-ratio: 4 / 3; }
+
+        /* ─── COUPONS ─── */
+        .coupon-pill { flex: 0 0 auto; min-width: 170px; background: var(--brand-50); border: 1.5px dashed rgba(var(--brand-rgb), .45); border-radius: var(--radius-md); padding: 10px 14px; cursor: pointer; }
+        .coupon-off { font-size: 12px; font-weight: 700; color: var(--brand); }
+        .coupon-code { font-weight: 800; letter-spacing: 1px; font-size: 15px; }
+        .coupon-min { font-size: 10px; color: var(--muted); }
+
+        /* ─── BOTTOM NAV ─── */
+        .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; margin: 0 auto; max-width: 640px; background: var(--surface); height: calc(var(--nav-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); display: flex; align-items: center; justify-content: space-around; border-top: 1px solid var(--line); z-index: 1040; }
+        .nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #A0A0AB; text-decoration: none; font-size: 11px; font-weight: 600; min-width: 72px; height: 56px; position: relative; transition: color .2s; }
+        .nav-item i { font-size: 18px; }
+        .nav-item.active { color: var(--brand); }
+        .nav-item.active::before { content: ""; position: absolute; top: -6px; width: 22px; height: 3px; border-radius: 0 0 3px 3px; background: var(--brand); }
+
+        /* ─── CART BAR ─── */
+        .cart-float { position: fixed; left: 0; right: 0; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); margin: 0 auto; max-width: 640px; background: var(--surface); padding: 12px 16px; display: none; align-items: center; justify-content: space-between; gap: 12px; z-index: 1039; cursor: pointer; border-radius: 22px 22px 0 0; box-shadow: 0 -10px 30px rgba(20,20,30,.08); }
+        .cart-label { font-size: 13px; color: var(--muted); font-weight: 500; }
+        .cart-count-line { font-size: 20px; font-weight: 700; letter-spacing: -0.4px; line-height: 1.2; }
+        .cart-count-line i { font-size: 12px; color: var(--muted); margin-left: 4px; }
+        .btn-brand { background: var(--brand); color: #fff; border: 0; border-radius: 999px; padding: 14px 22px; font-weight: 700; font-size: 15px; box-shadow: 0 8px 20px rgba(var(--brand-rgb), .28); white-space: nowrap; transition: background .2s, transform .15s; }
+        .btn-brand:hover { background: var(--brand-600); color: #fff; }
+        .btn-brand:active { transform: scale(.97); }
+
+        .whatsapp-float { position: fixed; bottom: calc(var(--nav-h) + 96px); right: 16px; background: #25d366; color: white; width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 26px; box-shadow: 0 6px 16px rgba(0,0,0,0.2); z-index: 1000; text-decoration: none; transition: transform .2s; }
+        .whatsapp-float:hover { transform: scale(1.08); color: white; }
+
+        /* ─── MODALS (bottom sheet on mobile) ─── */
+        .modal-content { border-radius: 26px; border: none; overflow: hidden; }
+        @media (max-width: 575.98px) {
+            .modal.sheet .modal-dialog { margin: 0; max-width: 100%; min-height: 100%; height: 100%; display: flex; align-items: flex-end; }
+            .modal.sheet.fade .modal-dialog { transform: translateY(100%); transition: transform .32s cubic-bezier(.16,1,.3,1); }
+            .modal.sheet.show .modal-dialog { transform: none; }
+            .modal.sheet .modal-content { border-radius: 26px 26px 0 0; max-height: 94vh; width: 100%; padding-bottom: env(safe-area-inset-bottom); }
+            .sheet-handle { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: 40px; height: 5px; border-radius: 3px; background: rgba(0,0,0,.18); z-index: 5; }
+        }
+        .modal .form-control, .modal .form-select { background: #fff !important; border: 1.5px solid var(--line) !important; border-radius: var(--radius-md) !important; box-shadow: none !important; }
+        .modal .form-control:focus, .modal .form-select:focus { border-color: var(--brand) !important; box-shadow: 0 0 0 3px rgba(var(--brand-rgb), .12) !important; }
+        .modal .btn.rounded-pill.btn-primary { padding-top: 12px !important; padding-bottom: 12px !important; }
+
+        .icon-btn { width: 40px; height: 40px; border-radius: 50%; border: 0; background: transparent; color: var(--ink); display: inline-flex; align-items: center; justify-content: center; font-size: 18px; margin-left: -8px; }
+        .icon-btn:hover { background: #F1F1F5; }
+
+        /* Food modal */
+        .modal-food-img { aspect-ratio: 4 / 3; max-height: 320px; width: 100%; }
+        .modal-close-btn { position: absolute; top: 14px; right: 14px; z-index: 1060; background-color: rgba(255,255,255,.95); border-radius: 50%; padding: 10px; opacity: 1; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
+        .m-title { font-weight: 800; letter-spacing: -0.6px; font-size: 1.5rem; padding-right: 40px; margin-bottom: 6px; }
+        .m-desc { color: var(--muted); font-size: 14px; margin-bottom: 0; line-height: 1.5; }
+        .modal-section-label { font-size: 14px; font-weight: 700; color: var(--ink); margin-bottom: 10px; display: block; }
+        .food-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 4px; }
+        .food-tags span { font-size: 10px; font-weight: 600; line-height: 1.6; padding: 0 6px; border-radius: 6px; background: var(--brand-50); color: var(--brand); }
+        .variant-btn, .extra-btn { transition: all .15s ease; border: 1.5px solid var(--line) !important; background: #fff !important; color: #44444E !important; font-weight: 600 !important; font-size: 13px !important; }
+        .btn-check:checked + .variant-btn, .btn-check:checked + .extra-btn { border-color: var(--brand) !important; background: var(--brand-50) !important; color: var(--brand) !important; }
+        .sheet-footer { border-top: 1px solid var(--line); padding: 12px 16px; flex-wrap: nowrap; gap: 12px; }
+        .sheet-footer > * { margin: 0; }
+        .qty-stepper { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+        .qty-stepper .q-val { font-weight: 700; font-size: 17px; min-width: 18px; text-align: center; }
+        .q-btn { width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid #D5D5DD; background: #fff; color: var(--ink); display: flex; align-items: center; justify-content: center; font-size: 13px; padding: 0; transition: transform .1s; }
+        .q-btn.plus { border-color: var(--brand); color: var(--brand); }
+        .q-btn:active { transform: scale(.9); }
+        .add-to-cart-btn { background: var(--brand); color: #fff !important; border: none; padding: 14px; border-radius: 999px !important; font-weight: 700 !important; font-size: 15px; box-shadow: 0 8px 20px rgba(var(--brand-rgb), .28) !important; transition: background .2s; }
+        .add-to-cart-btn:hover { background: var(--brand-600); }
+        .add-to-cart-btn:disabled { background: #C9C9D1; box-shadow: none !important; opacity: 1; }
+
+        /* Checkout */
+        .co-header { padding: 18px 20px 6px; }
+        .co-title { font-size: 28px; font-weight: 800; letter-spacing: -1px; margin: 14px 0 0; }
+        .info-row { border: 1.5px solid var(--line); border-radius: var(--radius-md); padding: 13px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+        .info-row .info-label { font-size: 14px; color: #55555F; }
+        .info-row .info-val { font-size: 15px; font-weight: 700; }
+        .field-box { border: 1.5px solid var(--line); border-radius: var(--radius-md); padding: 8px 16px 6px; background: #fff; transition: border-color .2s, box-shadow .2s; }
+        .field-box:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(var(--brand-rgb), .12); }
+        .field-box:has(.is-invalid) { border-color: #dc3545; }
+        .field-box label { font-size: 11px; color: var(--muted); font-weight: 600; display: block; margin: 0; }
+        .modal .field-box .form-control, .modal .field-box .form-select { border: 0 !important; padding: 2px 0 !important; background-color: transparent !important; box-shadow: none !important; font-size: 15px; font-weight: 600; border-radius: 0 !important; }
+        .co-section { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; margin: 22px 0 10px; }
+        .co-item { position: relative; display: flex; gap: 12px; border: 1.5px solid var(--line); border-radius: var(--radius-lg); padding: 10px; margin-bottom: 10px; background: #fff; }
+        .co-item.is-out { opacity: .55; }
+        .co-thumb { width: 76px; height: 76px; border-radius: 12px; overflow: hidden; background: #F0F0F4; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #C5C5CF; font-size: 22px; }
+        .co-thumb img { width: 100%; height: 100%; object-fit: cover; }
+        .co-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+        .co-name { font-weight: 600; font-size: 15px; padding-right: 24px; line-height: 1.3; }
+        .co-variant { font-size: 12px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .co-foot { margin-top: auto; padding-top: 6px; display: flex; align-items: center; justify-content: space-between; }
+        .co-price { font-weight: 700; font-size: 16px; }
+        .qty-mini { display: flex; align-items: center; gap: 10px; }
+        .qty-mini span { font-weight: 600; font-size: 14px; min-width: 14px; text-align: center; }
+        .qty-mini .q-btn { width: 30px; height: 30px; font-size: 11px; }
+        .co-remove { position: absolute; top: 8px; right: 8px; border: 0; background: transparent; color: #B0B0BA; font-size: 13px; width: 26px; height: 26px; border-radius: 50%; }
+        .co-remove:hover { background: #F3F3F6; color: var(--brand); }
+        .co-out { font-size: 11px; font-weight: 700; color: #dc3545; margin-top: 4px; }
+        .co-empty { text-align: center; color: var(--muted); font-size: 14px; padding: 18px 0; }
+        .seg { background: #F0F0F4; border-radius: var(--radius-md); padding: 4px; display: flex; gap: 4px; }
+        .seg .btn { flex: 1; border: 0; border-radius: 11px !important; font-weight: 600; color: #5A5A66; font-size: 13px; padding: 10px 6px; }
+        .seg .btn-check:checked + .btn { background: #fff; color: var(--brand); box-shadow: 0 2px 8px rgba(20,20,30,.08); }
+        .pay-opt { width: 100%; border: 1.5px solid var(--line) !important; border-radius: var(--radius-md) !important; background: #fff; color: #44444E; font-weight: 600; padding: 14px 10px; }
+        .btn-check:checked + .pay-opt { border-color: var(--brand) !important; background: var(--brand-50); color: var(--brand); }
+        .addr-chip { flex: 0 0 auto; background: #fff; border: 1.5px solid var(--line); border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+        .addr-chip.active { border-color: var(--brand); background: var(--brand-50); color: var(--brand); }
+        .co-footer { border-top: 1px solid var(--line); padding: 14px 20px 16px; }
+        .co-footer > * { margin: 0; }
+        .sum-line { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+        .sum-line.total { color: var(--ink); font-size: 17px; font-weight: 700; margin-bottom: 12px; }
+        .place-order-btn { background: var(--brand); border: none; padding: 15px; border-radius: 999px !important; font-weight: 700 !important; font-size: 16px; letter-spacing: 0.2px; box-shadow: 0 8px 20px rgba(var(--brand-rgb), .28) !important; color: white !important; transition: background .2s; }
+        .place-order-btn:hover { background: var(--brand-600); }
+        #placeOrderBtn.btn-secondary { border-radius: 999px !important; padding: 15px; font-weight: 700; font-size: 14px; }
 
         /* ─── TOP INSTALL BANNER ─── */
-        .install-banner {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            background: #111827;
-            color: white;
-            padding: 12px 16px;
-            z-index: 1060;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            transform: translateY(-100%);
-            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-        }
-        .install-banner.show {
-            transform: translateY(0);
-        }
-        .banner-content {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex: 1;
-        }
-        .banner-icon {
-            width: 32px;
-            height: 32px;
-            border-radius: 8px;
-        }
-        .banner-text {
-            font-size: 13px;
-            font-weight: 600;
-            line-height: 1.2;
-        }
-        .banner-actions {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-        .btn-banner-install {
-            background: var(--primary);
-            color: white;
-            border: none;
-            padding: 6px 14px;
-            border-radius: 8px;
-            font-size: 12px;
-            font-weight: 700;
-        }
-        .btn-banner-close {
-            background: transparent;
-            color: rgba(255,255,255,0.5);
-            border: none;
-            font-size: 18px;
-            padding: 0;
-            cursor: pointer;
-        }
-        body.banner-active {
-            padding-top: 56px;
-        }
-        
+        .install-banner { position: fixed; top: 0; left: 0; right: 0; background: #18181D; color: white; padding: 12px 16px; z-index: 1060; display: flex; align-items: center; justify-content: space-between; gap: 12px; transform: translateY(-100%); transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .install-banner.show { transform: translateY(0); }
+        .banner-content { display: flex; align-items: center; gap: 10px; flex: 1; }
+        .banner-icon { width: 32px; height: 32px; border-radius: 8px; }
+        .banner-text { font-size: 13px; font-weight: 600; line-height: 1.2; }
+        .banner-actions { display: flex; align-items: center; gap: 12px; }
+        .btn-banner-install { background: var(--brand); color: white; border: none; padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+        .btn-banner-close { background: transparent; color: rgba(255,255,255,0.5); border: none; font-size: 18px; padding: 0; cursor: pointer; }
+        body.banner-active { padding-top: 56px; }
+
         /* ─── SKELETON SHIMMER LOADER ─── */
-        @keyframes shimmer {
-            0% { background-position: -200% 0; }
-            100% { background-position: 200% 0; }
-        }
-        .skeleton {
-            background: linear-gradient(90deg, #f1f2f6 25%, #e4e7eb 50%, #f1f2f6 75%);
-            background-size: 200% 100%;
-            animation: shimmer 1.5s infinite linear;
-        }
-        #app-loader {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: #f8f9fa;
-            z-index: 9999;
-            transition: opacity 0.3s ease-in-out;
-            overflow-y: auto;
-            padding-bottom: 90px;
-        }
-        .skeleton-hero {
-            height: 180px;
-            border-radius: 0 0 40px 40px;
-            margin-bottom: 20px;
-        }
-        .skeleton-pill {
-            flex-shrink: 0;
-        }
-        .skeleton-card-wrapper {
-            background: white;
-            border-radius: 20px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
-            height: 100%;
-        }
-        .skeleton-img {
-            height: 140px;
-        }
-        .skeleton-text {
-            border-radius: 4px;
-        }
-        
+        @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+        .skeleton { background: linear-gradient(90deg, #EFEFF3 25%, #E3E3E9 50%, #EFEFF3 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite linear; }
+        #app-loader { position: fixed; inset: 0; background: var(--bg); z-index: 9999; transition: opacity 0.3s ease-in-out; overflow-y: auto; padding-bottom: 90px; }
+        .skeleton-pill { flex-shrink: 0; }
+        .skeleton-card-wrapper { background: white; border: 1.5px solid var(--line); border-radius: var(--radius-lg); height: 100%; }
+        .skeleton-text { border-radius: 6px; }
+
         /* ─── NATIVE IMAGE FADE IN ─── */
-        .skeleton-img-container {
-            position: relative;
-            background: #e4e7eb;
-            overflow: hidden;
-        }
-        .fade-in-on-load {
-            opacity: 0;
-            transition: opacity 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-        }
-        .fade-in-on-load.loaded {
-            opacity: 1;
+        .skeleton-img-container { position: relative; background: #E8E8EE; overflow: hidden; }
+        .fade-in-on-load { opacity: 0; transition: opacity 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94); }
+        .fade-in-on-load.loaded { opacity: 1; }
+
+        /* ─── DESKTOP (≥768px): same shell as the /customer/orders page ─── */
+        @media (min-width: 768px) {
+            :root {
+                --brand: #ff4757; --brand-600: #ff3848; --brand-50: #fff1f2; --brand-rgb: 255, 71, 87;
+                --bs-primary: #ff4757; --bs-primary-rgb: 255, 71, 87; --bs-link-color: #ff4757; --bs-link-hover-color: #ff3848;
+                --ink: #2f3542; --bg: #f8f9fa; --nav-h: 75px;
+            }
+            body { font-family: "Outfit", sans-serif; background: #f8f9fa; padding-bottom: 90px; }
+            .app-header { padding-top: 1.5rem; }
+            .app-header .steps, .app-header .info-card { display: none !important; }
+            .page-greet { margin-top: 18px; }
+            .page-title { font-size: 2rem; letter-spacing: -1px; }
+            .h-scroll { margin: 0; padding: 0 0 6px; }
+            .cat-bar { margin: 0; padding: 8px 0 12px; }
+            .food-card { border: none; border-radius: 20px; padding: 0; overflow: hidden; box-shadow: 0 5px 15px rgba(0,0,0,0.05); transition: 0.3s; }
+            .food-card:hover { transform: translateY(-3px); box-shadow: 0 8px 25px rgba(0,0,0,0.1); }
+            .food-img { border-radius: 0; }
+            .food-body { padding: 14px 16px 16px; }
+            .bottom-nav { max-width: none; height: 75px; padding: 0 10px; background: rgba(255,255,255,0.95); backdrop-filter: blur(10px); border-radius: 30px 30px 0 0; box-shadow: 0 -5px 25px rgba(0,0,0,0.05); }
+            .nav-item { width: 60px; min-width: 0; height: 60px; gap: 0; color: #999; font-size: 11px; transition: 0.3s; }
+            .nav-item i { margin-bottom: 4px; }
+            .nav-item.active::before { display: none; }
+            .cart-float { bottom: 85px; max-width: 560px; border-radius: 50px; padding: 10px 10px 10px 26px; box-shadow: 0 10px 30px rgba(0,0,0,0.15); }
+            .cart-label { font-size: 12px; }
+            .cart-count-line { font-size: 17px; }
+            .whatsapp-float { bottom: 155px; right: 20px; width: 50px; height: 50px; font-size: 28px; }
         }
     </style>
 </head>
 <body>
     <!-- App Loader (Native Skeleton Shell) -->
     <div id="app-loader">
-        <!-- Hero Skeleton -->
-        <div class="skeleton skeleton-hero mb-4"></div>
-
-        <div class="container">
-            <!-- Pills Skeleton -->
-            <div class="d-flex overflow-hidden gap-2 mb-4">
-                <div class="skeleton skeleton-pill" style="width: 80px; height: 35px; border-radius: 30px;"></div>
-                <div class="skeleton skeleton-pill" style="width: 100px; height: 35px; border-radius: 30px;"></div>
-                <div class="skeleton skeleton-pill" style="width: 90px; height: 35px; border-radius: 30px;"></div>
-                <div class="skeleton skeleton-pill" style="width: 110px; height: 35px; border-radius: 30px;"></div>
-                <div class="skeleton skeleton-pill" style="width: 80px; height: 35px; border-radius: 30px;"></div>
+        <div class="container app-shell pt-3">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div class="skeleton skeleton-text" style="width: 90px; height: 22px;"></div>
+                <div class="skeleton skeleton-text" style="width: 70px; height: 8px;"></div>
             </div>
-
-            <!-- Card Grid Skeleton (4 cards) -->
+            <div class="skeleton skeleton-text mb-2" style="width: 45%; height: 12px;"></div>
+            <div class="skeleton skeleton-text mb-4" style="width: 80%; height: 30px;"></div>
+            <div class="skeleton mb-4" style="height: 64px; border-radius: 18px;"></div>
+            <div class="d-flex overflow-hidden gap-2 mb-4">
+                <div class="skeleton skeleton-pill" style="width: 80px; height: 36px; border-radius: 30px;"></div>
+                <div class="skeleton skeleton-pill" style="width: 100px; height: 36px; border-radius: 30px;"></div>
+                <div class="skeleton skeleton-pill" style="width: 90px; height: 36px; border-radius: 30px;"></div>
+                <div class="skeleton skeleton-pill" style="width: 110px; height: 36px; border-radius: 30px;"></div>
+            </div>
             <div class="row g-3">
                 @for ($k = 0; $k < 4; $k++)
                 <div class="col-6 col-md-4 col-lg-3">
-                    <div class="skeleton-card-wrapper p-3">
-                        <div class="skeleton skeleton-img mb-3 rounded-4" style="height: 140px;"></div>
-                        <div class="skeleton skeleton-text mb-2" style="width: 70%; height: 16px;"></div>
-                        <div class="skeleton skeleton-text mb-2" style="width: 90%; height: 12px;"></div>
-                        <div class="d-flex justify-content-between mt-3">
-                            <div class="skeleton skeleton-text" style="width: 40%; height: 14px;"></div>
-                            <div class="skeleton skeleton-text" style="width: 20%; height: 14px;"></div>
+                    <div class="skeleton-card-wrapper p-2">
+                        <div class="skeleton mb-3" style="aspect-ratio: 4 / 3.2; border-radius: 12px;"></div>
+                        <div class="skeleton skeleton-text mb-2" style="width: 70%; height: 14px;"></div>
+                        <div class="d-flex justify-content-between align-items-center mt-3">
+                            <div class="skeleton skeleton-text" style="width: 40%; height: 16px;"></div>
+                            <div class="skeleton rounded-circle" style="width: 34px; height: 34px;"></div>
                         </div>
                     </div>
                 </div>
                 @endfor
             </div>
         </div>
-
-        <!-- Bottom Nav Skeleton -->
-        <div class="bottom-nav-skeleton border-top bg-white d-flex align-items-center justify-content-around" style="position: fixed; bottom: 0; left: 0; right: 0; height: 75px; border-radius: 30px 30px 0 0; z-index: 10000; box-shadow: 0 -5px 25px rgba(0,0,0,0.05);">
-            <div class="skeleton rounded-circle" style="width: 32px; height: 32px;"></div>
-            <div class="skeleton rounded-circle" style="width: 32px; height: 32px;"></div>
-            <div class="skeleton rounded-circle" style="width: 32px; height: 32px;"></div>
+        <div class="bg-white d-flex align-items-center justify-content-around border-top" style="position: fixed; bottom: 0; left: 0; right: 0; height: 68px; z-index: 10000;">
+            <div class="skeleton rounded-circle" style="width: 28px; height: 28px;"></div>
+            <div class="skeleton rounded-circle" style="width: 28px; height: 28px;"></div>
+            <div class="skeleton rounded-circle" style="width: 28px; height: 28px;"></div>
         </div>
     </div>
     <script>
@@ -262,39 +301,24 @@
         </div>
     </div>
 
-    <div class="hero">
-        @php
-            $hour = now()->hour;
-            if($hour < 12) $greet = "Good Morning";
-            elseif($hour < 17) $greet = "What's for lunch";
-            elseif($hour < 21) $greet = "Good Evening";
-            else $greet = "Late Night Cravings";
-            
-            $name = isset($customer) ? explode(' ', $customer->name)[0] : '';
-        @endphp
-        <div>
-            @if(isset($customer))
-                <p class="small fw-bold text-uppercase mb-1" style="letter-spacing: 1px; color: var(--accent);">{{ $greet }}, {{ $name }}! What would you like to eat today? 👋</p>
-            @else
-                <p class="small fw-bold text-uppercase mb-1" style="letter-spacing: 1px; color: var(--accent);">{{ $greet }}! What would you like to eat today? 👋</p>
-            @endif
-            @if(!empty($tenant_info->logo))
-                <img src="{{ asset($tenant_info->logo) }}" class="mb-2 rounded-3 shadow-sm" style="height: 70px; object-fit: contain;" alt="Logo">
-            @else
-                <h2 class="fw-800 fs-2 mb-0" style="letter-spacing: -1.5px;">{{ strtoupper($tenant_info->name ?? 'FAST FOOD HUB') }}</h2>
-            @endif
-            <p class="small opacity-75 fw-bold" style="font-size: 11px;">{{ $tenant_info->tagline ?? 'Fresh • Fast • Delicious' }}</p>
-        </div>
-    </div>
+    @php
+        $hour = now()->hour;
+        if($hour < 12) $greet = "Good Morning";
+        elseif($hour < 17) $greet = "What's for lunch";
+        elseif($hour < 21) $greet = "Good Evening";
+        else $greet = "Late Night Cravings";
+
+        $name = isset($customer) ? explode(' ', $customer->name)[0] : '';
+    @endphp
 
     <!-- Bottom App Navigation -->
-    <div class="bottom-nav shadow-lg">
+    <nav class="bottom-nav">
         <a href="{{ url('/') }}" class="nav-item active">
-            <i class="fas fa-home-alt"></i>
+            <i class="fas fa-utensils"></i>
             <span>Menu</span>
         </a>
         <a href="{{ route('customer.orders') }}" class="nav-item">
-            <i class="fas fa-shopping-bag"></i>
+            <i class="fas fa-receipt"></i>
             <span>My Orders</span>
         </a>
         @if(isset($customer))
@@ -308,101 +332,158 @@
                 <span>Login</span>
             </a>
         @endif
-    </div>
+    </nav>
 
-    <div class="container mt-4">
+    <main class="container app-shell">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="d-flex justify-content-between align-items-center">
+                @if(!empty($tenant_info->logo))
+                    <img src="{{ asset($tenant_info->logo) }}" class="brand-logo" alt="{{ $tenant_info->name ?? 'Logo' }}">
+                @else
+                    <span class="brand-mark">{{ $tenant_info->name ?? 'Fast Food Hub' }}</span>
+                @endif
+                <div class="steps" aria-hidden="true">
+                    <span class="dot on"></span><span class="bar"></span><span class="dot"></span><span class="bar"></span><span class="dot"></span>
+                </div>
+            </div>
+
+            <p class="page-greet">{{ $greet }}{{ $name ? ', ' . $name : '' }}! 👋</p>
+            <h1 class="page-title">What would you like to eat today?</h1>
+            <p class="page-sub">{{ $tenant_info->tagline ?? 'Fresh • Fast • Delicious' }}</p>
+
+            <div class="info-card">
+                <div class="min-w-0">
+                    <div class="info-label">Ordering as</div>
+                    <div class="info-value text-truncate">{{ isset($customer) ? $customer->name : 'Guest' }}</div>
+                </div>
+                @if(isset($customer))
+                    <a href="{{ route('customer.profile') }}" class="chip-action">Profile <i class="fas fa-chevron-right" style="font-size: 10px;"></i></a>
+                @else
+                    <button type="button" class="chip-action" onclick="new bootstrap.Modal(document.getElementById('loginModal')).show()">Login <i class="fas fa-sign-in-alt"></i></button>
+                @endif
+            </div>
+        </header>
+
+        @if($qrTable)
+        <form action="{{ route('table.leave', [], false) }}" method="POST" id="qr-table" class="d-flex align-items-center justify-content-between gap-2 rounded-4 px-3 py-2 my-3" style="background: var(--brand-50);">
+            @csrf
+            <div class="fw-bold"><i class="fas fa-chair me-2"></i>You are at {{ $qrTable->label }} <span class="text-muted fw-normal small">· {{ $qrTable->section }}</span></div>
+            <button type="submit" class="btn btn-link btn-sm text-muted p-0 text-nowrap">Not here?</button>
+        </form>
+        @endif
+
         @if(isset($recentItems) && $recentItems->count() > 0)
-        <div class="mb-4">
-            <label class="small fw-bold text-muted text-uppercase mb-2" style="letter-spacing: 1px;">Ready for seconds?</label>
-            <div class="d-flex overflow-auto gap-3 pb-2 no-scrollbar">
+        <section>
+            <div class="section-head">
+                <h2 class="section-title">Ready for seconds?</h2>
+                <span class="section-meta">Ordered before</span>
+            </div>
+            <div class="h-scroll no-scrollbar">
                 @foreach($recentItems as $ri)
-                <div class="recent-card" onclick="openFoodModal({{ $ri->id }}, '{{ addslashes($ri->name) }}', '{{ addslashes($ri->description) }}', {{ $ri->price }}, {{ json_encode($ri->variants) }}, {{ json_encode($ri->extras) }}, '{{ $ri->feature_image }}', '{{ addslashes($ri->default_size) }}')">
-                    <div class="bg-light rounded-4 mb-2 overflow-hidden mx-auto d-flex align-items-center justify-content-center shadow-sm skeleton-img-container {{ ($ri->image || $ri->feature_image) ? 'skeleton' : '' }}" style="width: 50px; height: 50px;">
+                <div class="food-card deal-card" data-food="{{ $ri->food_type }}" onclick="openFoodModal({{ $ri->id }}, '{{ addslashes($ri->name) }}', '{{ addslashes($ri->description) }}', {{ $ri->price }}, {{ json_encode($ri->variants) }}, {{ json_encode($ri->extras) }}, '{{ $ri->feature_image }}', '{{ addslashes($ri->default_size) }}')">
+                    <div class="food-img skeleton-img-container {{ ($ri->image || $ri->feature_image) ? 'skeleton' : '' }}">
                         @if($ri->image || $ri->feature_image)
-                            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="{{ asset('storage/'.$ri->feature_thumb) }}" class="w-100 h-100 object-fit-cover fade-in-on-load lazy-load">
+                            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="{{ asset('storage/'.$ri->feature_thumb) }}" class="w-100 h-100 object-fit-cover fade-in-on-load lazy-load" alt="{{ $ri->name }}">
                         @else
-                            <i class="fas fa-history text-primary"></i>
+                            <i class="fas fa-history fa-2x"></i>
                         @endif
                     </div>
-                    <div class="small fw-bold text-truncate">{{ $ri->name }}</div>
-                    <div class="small text-primary fw-bold">₹{{ $ri->price }}</div>
-                </div>
-                @endforeach
-            </div>
-        </div>
-        @endif
-
-        <div class="d-flex overflow-auto gap-2 pb-3 mb-3 no-scrollbar">
-            <div class="category-pill active" onclick="filterCat('all')">All Menu</div>
-            @foreach($categories as $c)<div class="category-pill" onclick="filterCat('{{ Str::slug($c->name) }}')">{{ $c->name }}</div>@endforeach
-        </div>
-
-        @if(count($coupons) > 0)
-        <div class="mb-4">
-            <label class="small fw-bold text-muted text-uppercase mb-2">Available Offers</label>
-            <div class="d-flex overflow-auto gap-3 pb-2 no-scrollbar">
-                @foreach($coupons as $cpn)
-                <div class="coupon-pill border border-danger border-opacity-25" onclick="copyCoupon('{{ $cpn->code }}')">
-                    <div class="small fw-bold text-danger">{{ $cpn->discount_percentage }}% OFF</div>
-                    <div class="fw-800" style="letter-spacing: 1px;">{{ $cpn->code }}</div>
-                    <div class="text-muted" style="font-size: 9px;">Min order: ₹{{ $cpn->min_bill_amount }}</div>
-                </div>
-                @endforeach
-            </div>
-        </div>
-        @endif
-
-        <div class="row g-3 mt-2" id="menu-grid">
-            @foreach($items as $i)
-            <div class="col-6 col-md-4 col-lg-3 food-item-box" data-cat="{{ Str::slug($i->category->name) }}">
-                <div class="card food-card" onclick="openFoodModal({{ $i->id }}, '{{ addslashes($i->name) }}', '{{ addslashes($i->description) }}', {{ $i->price }}, {{ json_encode($i->variants) }}, {{ json_encode($i->extras) }}, '{{ $i->feature_image }}', '{{ addslashes($i->default_size) }}')">
-                    <div class="food-img position-relative overflow-hidden skeleton-img-container {{ ($i->image || $i->feature_image) ? 'skeleton' : '' }}">
-                        @if($i->image || $i->feature_image)
-                            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="{{ asset('storage/'.$i->feature_thumb) }}" class="w-100 h-100 object-fit-cover fade-in-on-load lazy-load">
-                        @else
-                            <i class="fas fa-hamburger fa-2x"></i>
-                        @endif
-                        <div class="position-absolute top-0 end-0 p-2">
-                            @if($i->mrp && $i->mrp > $i->price)
-                                <span class="badge bg-danger rounded-pill shadow-sm" style="font-size: 10px;">{{ round((($i->mrp - $i->price) / $i->mrp) * 100) }}% OFF</span>
-                            @endif
-                            <span class="badge bg-success rounded-pill shadow-sm d-none" style="font-size: 8px;">HOT & FRESH</span>
+                    <div class="food-body">
+                        <h3 class="food-name"><span><x-food-mark :type="$ri->food_type" /> {{ $ri->name }}</span></h3>
+                        <div class="food-foot">
+                            <span class="price">₹{{ number_format($ri->price, 2) }}</span>
+                            <span class="add-fab" aria-hidden="true"><i class="fas fa-plus"></i></span>
                         </div>
                     </div>
-                    <div class="card-body p-3">
-                        <h6 class="fw-bold mb-1" style="font-size: 15px; color: var(--dark);">{{ $i->name }} {{ $i->default_size ? '- ' . $i->default_size : '' }}</h6>
-                        <p class="text-muted mb-2 lh-sm" style="font-size: 11px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 30px;">{{ $i->description ?? 'Delicious recipe prepared with fresh ingredients and special authentic spices.' }}</p>
-                        <div class="d-flex justify-content-between align-items-center">
-                            <div>
-                                <span class="text-primary fw-bold" style="font-size: 13px;">₹{{ number_format($i->price, 2) }}</span>
-                                @if($i->mrp && $i->mrp > $i->price)
-                                    <span class="text-muted text-decoration-line-through ms-1" style="font-size: 10px;">₹{{ number_format($i->mrp, 2) }}</span>
-                                @endif
-                            </div>
+                </div>
+                @endforeach
+            </div>
+        </section>
+        @endif
+
+        @if(count($coupons) > 0)
+        <section>
+            <div class="section-head">
+                <h2 class="section-title">Hot Deals Now!</h2>
+                <span class="section-meta">{{ count($coupons) }} {{ Str::plural('offer', count($coupons)) }}</span>
+            </div>
+            <div class="h-scroll no-scrollbar">
+                @foreach($coupons as $cpn)
+                <div class="coupon-pill" onclick="copyCoupon('{{ $cpn->code }}')">
+                    <div class="coupon-off"><i class="fas fa-tag me-1"></i>{{ $cpn->discount_percentage }}% OFF</div>
+                    <div class="coupon-code">{{ $cpn->code }}</div>
+                    <div class="coupon-min">Min order: ₹{{ $cpn->min_bill_amount }}</div>
+                </div>
+                @endforeach
+            </div>
+        </section>
+        @endif
+
+        <section>
+            <div class="section-head mb-1">
+                <h2 class="section-title">Menu</h2>
+                <span class="section-meta">{{ count($items) }} items</span>
+            </div>
+
+            <x-food-filter :items="$items" class="mt-2" />
+
+            <div class="cat-bar no-scrollbar">
+                <div class="category-pill active" onclick="filterCat('all')">All</div>
+                @foreach($categories as $c)<div class="category-pill" onclick="filterCat('{{ Str::slug($c->name) }}')">{{ $c->name }}</div>@endforeach
+            </div>
+
+            <div class="row g-3 mt-0" id="menu-grid">
+                @foreach($items as $i)
+                <div class="col-6 col-md-4 col-lg-3 food-item-box" data-food="{{ $i->food_type }}" data-cat="{{ Str::slug($i->category->name) }}">
+                    <div class="food-card" onclick="openFoodModal({{ $i->id }}, '{{ addslashes($i->name) }}', '{{ addslashes($i->description) }}', {{ $i->price }}, {{ json_encode($i->variants) }}, {{ json_encode($i->extras) }}, '{{ $i->feature_image }}', '{{ addslashes($i->default_size) }}')">
+                        <div class="food-img skeleton-img-container {{ ($i->image || $i->feature_image) ? 'skeleton' : '' }}">
+                            @if($i->image || $i->feature_image)
+                                <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="{{ asset('storage/'.$i->feature_thumb) }}" class="w-100 h-100 object-fit-cover fade-in-on-load lazy-load" alt="{{ $i->name }}">
+                            @else
+                                <i class="fas fa-hamburger fa-2x"></i>
+                            @endif
+                            @if($i->mrp && $i->mrp > $i->price)
+                                <span class="food-badge"><i class="fas fa-bolt"></i>{{ round((($i->mrp - $i->price) / $i->mrp) * 100) }}% OFF</span>
+                            @endif
                             @if(!empty($tenant_info->whatsapp_number))
-                                <a href="https://wa.me/?text={{ urlencode('Check out this ' . $i->name . ' at ' . $tenant_info->name . ': ' . url('/')) }}" target="_blank" class="text-success text-decoration-none" onclick="event.stopPropagation();">
+                                <a href="https://wa.me/?text={{ urlencode('Check out this ' . $i->name . ' at ' . $tenant_info->name . ': ' . url('/')) }}" target="_blank" class="food-share" aria-label="Share on WhatsApp" onclick="event.stopPropagation();">
                                     <i class="fab fa-whatsapp"></i>
                                 </a>
                             @endif
                         </div>
+                        <div class="food-body">
+                            <h3 class="food-name"><span><x-food-mark :type="$i->food_type" /> {{ $i->name }} {{ $i->default_size ? '- ' . $i->default_size : '' }}</span></h3>
+                            @if($i->tags)<div class="food-tags">@foreach($i->tags as $tag)<span>{{ \App\Models\Item::TAGS[$tag] ?? $tag }}</span>@endforeach</div>@endif
+                            <p class="food-desc">{{ $i->description ?? 'Delicious recipe prepared with fresh ingredients and special authentic spices.' }}</p>
+                            <div class="food-foot">
+                                <div class="text-truncate">
+                                    <span class="price">₹{{ number_format($i->price, 2) }}</span>
+                                    @if($i->mrp && $i->mrp > $i->price)
+                                        <span class="price-old">₹{{ number_format($i->mrp, 2) }}</span>
+                                    @endif
+                                </div>
+                                <span class="add-fab" aria-hidden="true"><i class="fas fa-plus"></i></span>
+                            </div>
+                        </div>
                     </div>
                 </div>
+                @endforeach
             </div>
-            @endforeach
-        </div>
-    </div>
+        </section>
+    </main>
 
-    <!-- Minimized Floating Checkout Bar -->
-    <div class="cart-float px-3" id="cart-float" data-bs-toggle="modal" data-bs-target="#checkoutModal" style="display: none;">
-        <div class="d-flex align-items-center gap-2">
-            <div class="bg-primary rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;"><i class="fas fa-shopping-basket" style="font-size: 13px;"></i></div>
-            <div class="fw-bold small lh-1"><span id="cart-count">0</span> Items <span class="mx-1 opacity-25">|</span> ₹<span id="cart-total-float">0.00</span></div>
+    <!-- Cart Bar -->
+    <div class="cart-float" id="cart-float" data-bs-toggle="modal" data-bs-target="#checkoutModal" style="display: none;">
+        <div>
+            <div class="cart-label">You've added</div>
+            <div class="cart-count-line"><span id="cart-count">0</span> items <i class="fas fa-chevron-up"></i></div>
         </div>
-        <div class="fw-bold small text-uppercase d-flex align-items-center" style="letter-spacing: 1px;">CHECKOUT <i class="fas fa-arrow-right ms-2 opacity-75"></i></div>
+        <button type="button" class="btn-brand">Continue · ₹<span id="cart-total-float">0.00</span></button>
     </div>
 
     <!-- Login Modal -->
-    <div class="modal fade" id="loginModal"><div class="modal-dialog modal-dialog-centered"><div class="modal-content shadow-lg"><div class="modal-body p-4">
+    <div class="modal fade sheet" id="loginModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content shadow-lg"><div class="modal-body p-4">
         <button type="button" class="btn-close float-end" data-bs-dismiss="modal"></button>
         <h5 class="fw-bold mb-4">Customer Login</h5>
         <div style="display:none !important;"><input type="text" id="hp_login" name="honey_pot_field" tabindex="-1" autocomplete="off"></div>
@@ -471,174 +552,200 @@
     </div></div></div></div>
 
     <!-- Food Modal -->
-    <div class="modal fade" id="foodModal"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal fade sheet" id="foodModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+        <div class="sheet-handle d-sm-none"></div>
         <button type="button" class="btn-close modal-close-btn" data-bs-dismiss="modal" aria-label="Close"></button>
-        <div class="modal-body p-4 text-center">
-        <div id="m-image-box" class="mb-4 modal-food-img overflow-hidden d-none skeleton-img-container skeleton">
-            <img src="" id="m-food-image" class="w-100 h-100 object-fit-cover fade-in-on-load" onload="this.classList.add('loaded'); this.parentElement.classList.remove('skeleton');">
-        </div>
-        <h3 class="m-title mb-2" id="m-food-name">Food Name</h3>
-        <div class="m-desc-box mb-4 mx-2">
-            <p class="m-desc" id="m-food-desc"></p>
-        </div>
-        
-        <div id="m-variants-box" class="mb-4 d-none text-start">
-            <label class="modal-section-label">Select Variant</label>
-            <div id="m-variants-list" class="d-flex flex-nowrap overflow-auto gap-2 pb-2 no-scrollbar"></div>
-        </div>
-        
-        <div id="m-extras-box" class="mb-4 d-none text-start">
-            <label class="modal-section-label">Extra Toppings</label>
-            <div id="m-extras-list" class="d-flex flex-nowrap overflow-auto gap-2 pb-2 no-scrollbar"></div>
-        </div>
-        
-        <div class="d-flex align-items-center gap-3 mt-4">
-            <div class="d-flex align-items-center bg-white rounded-pill px-3 py-1 border shadow-sm" style="width: fit-content; height: 50px;">
-                <button class="btn btn-link p-0 text-danger" onclick="updateModalQty(-1)" style="font-size: 24px; line-height: 1;"><i class="fas fa-minus-circle"></i></button>
-                <span class="mx-3 fw-800 fs-4" id="m-qty">1</span>
-                <button class="btn btn-link p-0 text-success" onclick="updateModalQty(1)" style="font-size: 24px; line-height: 1;"><i class="fas fa-plus-circle"></i></button>
+        <div class="modal-body p-0">
+            <div id="m-image-box" class="modal-food-img d-none skeleton-img-container skeleton">
+                <img src="" id="m-food-image" class="w-100 h-100 object-fit-cover fade-in-on-load" alt="" onload="this.classList.add('loaded'); this.parentElement.classList.remove('skeleton');">
             </div>
-            
-            <button class="btn btn-danger add-to-cart-btn flex-grow-1" onclick="addToCart()"><i class="fas fa-cart-plus me-2"></i> Add - ₹<span id="m-total">0.00</span></button>
+            <div class="px-4 pt-4 pb-2">
+                <h3 class="m-title" id="m-food-name">Food Name</h3>
+                <p class="m-desc mb-4" id="m-food-desc"></p>
+
+                <div id="m-variants-box" class="mb-4 d-none">
+                    <label class="modal-section-label">Choose size</label>
+                    <div id="m-variants-list" class="d-flex flex-nowrap overflow-auto gap-2 pb-1 no-scrollbar"></div>
+                </div>
+
+                <div id="m-modifiers"></div>
+
+                <div id="m-extras-box" class="mb-3 d-none">
+                    <label class="modal-section-label">Add extras</label>
+                    <div id="m-extras-list" class="d-flex flex-nowrap overflow-auto gap-2 pb-1 no-scrollbar"></div>
+                </div>
+            </div>
         </div>
-    </div></div></div></div>
-    </div></div></div></div>
+        <div class="modal-footer sheet-footer">
+            <div class="qty-stepper">
+                <button type="button" class="q-btn" onclick="updateModalQty(-1)" aria-label="Decrease"><i class="fas fa-minus"></i></button>
+                <span class="q-val" id="m-qty">1</span>
+                <button type="button" class="q-btn plus" onclick="updateModalQty(1)" aria-label="Increase"><i class="fas fa-plus"></i></button>
+            </div>
+            <button class="btn add-to-cart-btn flex-grow-1" onclick="addToCart()"><i class="fas fa-cart-plus me-2"></i> Add - ₹<span id="m-total">0.00</span></button>
+        </div>
+    </div></div></div>
 
     <!-- Checkout Modal -->
-    <div class="modal fade" id="checkoutModal"><div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content"><div class="modal-body p-4">
-        <button type="button" class="btn-close float-end" data-bs-dismiss="modal"></button>
-        <h4 class="fw-bold mb-4"><i class="fas fa-shopping-basket text-danger me-2"></i> Finalize Order</h4>
-        <div style="display:none !important;"><input type="text" id="hp_checkout" name="honey_pot_field" tabindex="-1" autocomplete="off"></div>
-        <div id="checkout-list" class="mb-4 bg-light p-3 rounded-4" style="max-height: 250px; overflow-y: auto;"></div>
-        
-        @if(!isset($customer))
-        <div class="row g-3 mb-4">
-            <div class="col-12">
-                <label class="small fw-bold text-muted mb-1">YOUR NAME</label>
-                <input type="text" id="cust_name" class="form-control form-control-lg border-0 bg-light rounded-3" value="">
-                <div class="invalid-feedback fw-bold" id="err-name" style="display:none;"></div>
-            </div>
-            <div class="col-12">
-                <label class="small fw-bold text-muted mb-1">MOBILE NUMBER</label>
-                <input type="tel" id="cust_phone" maxlength="10" oninput="this.value = this.value.replace(/[^0-9]/g, '')" class="form-control form-control-lg border-0 bg-light rounded-3" value="">
-                <div class="invalid-feedback fw-bold" id="err-phone" style="display:none;"></div>
-            </div>
-        </div>
-        @else
-            <div class="mb-4 bg-light p-3 rounded-4 d-flex align-items-center justify-content-between">
-                <div>
-                    <h6 class="fw-bold mb-0">{{ $customer->name }}</h6>
-                    <small class="text-muted">{{ str_repeat('*', strlen($customer->phone) - 4) . substr($customer->phone, -4) }}</small>
+    <div class="modal fade sheet" id="checkoutModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+        <div class="co-header">
+            <div class="d-flex justify-content-between align-items-center">
+                <button type="button" class="icon-btn" data-bs-dismiss="modal" aria-label="Back to menu"><i class="fas fa-arrow-left"></i></button>
+                <div class="steps" aria-hidden="true">
+                    <span class="dot on"></span><span class="bar on"></span><span class="dot on"></span><span class="bar"></span><span class="dot"></span>
                 </div>
-                <div class="badge bg-success rounded-pill fw-bold">VERIFIED <i class="fas fa-check-circle"></i></div>
             </div>
-            <input type="hidden" id="cust_name" value="{{ $customer->name }}">
-            <input type="hidden" id="cust_phone" value="{{ $customer->phone }}">
-        @endif
-        <div class="mb-4">
-            <label class="small fw-bold text-muted mb-2 text-uppercase" style="font-size: 11px;">Order Type</label>
+            <h4 class="co-title">Review &amp; Order!</h4>
+        </div>
+        <div class="modal-body px-4 pt-3">
+            <div style="display:none !important;"><input type="text" id="hp_checkout" name="honey_pot_field" tabindex="-1" autocomplete="off"></div>
+
+            @if(!isset($customer))
+                <div class="field-box mb-2">
+                    <label for="cust_name">Your name</label>
+                    <input type="text" id="cust_name" class="form-control" value="" placeholder="Enter your name">
+                    <div class="invalid-feedback fw-semibold" id="err-name" style="display:none;"></div>
+                </div>
+                <div class="field-box">
+                    <label for="cust_phone">Mobile number</label>
+                    <input type="tel" id="cust_phone" maxlength="10" oninput="this.value = this.value.replace(/[^0-9]/g, '')" class="form-control" value="" placeholder="10-digit number">
+                    <div class="invalid-feedback fw-semibold" id="err-phone" style="display:none;"></div>
+                </div>
+            @else
+                <div class="info-row">
+                    <span class="info-label">Your name</span>
+                    <span class="info-val text-truncate">{{ $customer->name }} <i class="fas fa-check-circle text-success ms-1" title="Verified"></i></span>
+                </div>
+                <div class="info-row mb-0">
+                    <span class="info-label">Mobile</span>
+                    <span class="info-val">{{ str_repeat('*', strlen($customer->phone) - 4) . substr($customer->phone, -4) }}</span>
+                </div>
+                <input type="hidden" id="cust_name" value="{{ $customer->name }}">
+                <input type="hidden" id="cust_phone" value="{{ $customer->phone }}">
+            @endif
+
+            <div class="co-section">Your order</div>
+            <div id="checkout-list"></div>
+
+            <div class="co-section">Order type</div>
             @php
                 $first_option = null;
                 if ($tenant_info->dine_in_enabled) $first_option = 'Dine-in';
                 elseif ($tenant_info->takeaway_enabled) $first_option = 'Takeaway';
                 elseif ($tenant_info->home_delivery_enabled) $first_option = 'Home Delivery';
             @endphp
-            <div class="btn-group w-100 shadow-sm rounded-pill overflow-hidden border">
+            <div class="seg mb-3">
                 @if($tenant_info->dine_in_enabled)
                 <input type="radio" class="btn-check" name="order_type" id="t-dine" value="Dine-in" {{ $first_option == 'Dine-in' ? 'checked' : '' }}>
-                <label class="btn btn-outline-danger py-2 border-0 fw-bold" for="t-dine"><i class="fas fa-chair me-1"></i> Dine-In</label>
+                <label class="btn" for="t-dine"><i class="fas fa-chair me-1"></i> Dine-In</label>
                 @endif
 
                 @if($tenant_info->takeaway_enabled)
                 <input type="radio" class="btn-check" name="order_type" id="t-away" value="Takeaway" {{ $first_option == 'Takeaway' ? 'checked' : '' }}>
-                <label class="btn btn-outline-danger py-2 border-0 fw-bold" for="t-away"><i class="fas fa-walking me-1"></i> Takeaway</label>
+                <label class="btn" for="t-away"><i class="fas fa-walking me-1"></i> Takeaway</label>
                 @endif
 
                 @if($tenant_info->home_delivery_enabled)
                 <input type="radio" class="btn-check" name="order_type" id="t-delivery" value="Home Delivery" {{ $first_option == 'Home Delivery' ? 'checked' : '' }}>
-                <label class="btn btn-outline-danger py-2 border-0 fw-bold" for="t-delivery"><i class="fas fa-motorcycle me-1"></i> Delivery</label>
+                <label class="btn" for="t-delivery"><i class="fas fa-motorcycle me-1"></i> Delivery</label>
                 @endif
             </div>
-        </div>
-        <div class="mb-4" id="delivery-address-box" style="display: none;">
-            @if(isset($customer) && $customer->addresses->count() > 0)
-                @php $default_addr = $customer->addresses->where('is_default', 1)->first() ?? $customer->addresses->first(); @endphp
-                <label class="small fw-bold text-muted mb-2 text-uppercase" style="font-size: 11px;">Select Saved Address</label>
-                <div class="d-flex overflow-auto gap-2 pb-2 mb-2 no-scrollbar" id="saved-addresses-list">
-                    @foreach($customer->addresses as $addr)
-                        <div class="category-pill py-2 px-3 border shadow-sm small text-dark address-chip {{ $addr->id == $default_addr->id ? 'active' : '' }}" onclick="setSavedAddress('{{ addslashes($addr->street_address) }}', '{{ addslashes($addr->city) }}', '{{ addslashes($addr->state) }}', '{{ $addr->pincode }}', this)">
-                            <i class="fas {{ $addr->label == 'Home' ? 'fa-home' : ($addr->label == 'Work' ? 'fa-briefcase' : 'fa-map-marker-alt') }} me-1 text-danger"></i> {{ $addr->label }}
-                        </div>
-                    @endforeach
-                    <div class="category-pill py-2 px-3 border shadow-sm small text-dark address-chip {{ !$default_addr ? 'active' : '' }}" onclick="setSavedAddress('', '', '', '', this)">
-                        <i class="fas fa-plus me-1 text-primary"></i> New Address
-                    </div>
-                </div>
-            @endif
 
-            <div id="new-address-fields" class="{{ isset($default_addr) ? 'd-none' : '' }}">
-                <div class="mb-2">
-                    <input type="text" id="street_address" class="form-control border-0 bg-light rounded-4 px-4 py-3" style="font-size: 14px;" placeholder="Street Address / Building" value="{{ $default_addr->street_address ?? '' }}">
-                </div>
-                <div class="row g-2 mb-2">
-                    <div class="col-6">
-                        <input type="text" id="city" class="form-control border-0 bg-light rounded-pill px-4 py-2" style="font-size: 13px;" placeholder="City" value="{{ $default_addr->city ?? '' }}">
-                    </div>
-                    <div class="col-6">
-                        <input type="text" id="pincode" class="form-control border-0 bg-light rounded-pill px-4 py-2" style="font-size: 13px;" placeholder="Pincode" value="{{ $default_addr->pincode ?? '' }}">
-                    </div>
-                </div>
-                <div class="mb-2">
-                    <select id="state" class="form-select border-0 bg-light rounded-pill px-4 py-2" style="font-size: 13px;">
-                        <option value="">Select State</option>
-                        @php $states = ["Andhra Pradesh","Arunachal Pradesh","Assam","Bihar","Chhattisgarh","Goa","Gujarat","Haryana","Himachal Pradesh","Jharkhand","Karnataka","Kerala","Madhya Pradesh","Maharashtra","Manipur","Meghalaya","Mizoram","Nagaland","Odisha","Punjab","Rajasthan","Sikkim","Tamil Nadu","Telangana","Tripura","Uttar Pradesh","Uttarakhand","West Bengal","Delhi"]; @endphp
-                        @foreach($states as $s)
-                            <option value="{{ $s }}" {{ (isset($default_addr) && $default_addr->state == $s) ? 'selected' : '' }}>{{ $s }}</option>
+            <div class="mb-3" id="delivery-address-box" style="display: none;">
+                @if(isset($customer) && $customer->addresses->count() > 0)
+                    @php $default_addr = $customer->addresses->where('is_default', 1)->first() ?? $customer->addresses->first(); @endphp
+                    <div class="d-flex overflow-auto gap-2 pb-2 mb-2 no-scrollbar" id="saved-addresses-list">
+                        @foreach($customer->addresses as $addr)
+                            <div class="addr-chip address-chip {{ $addr->id == $default_addr->id ? 'active' : '' }}" onclick="setSavedAddress('{{ addslashes($addr->street_address) }}', '{{ addslashes($addr->city) }}', '{{ addslashes($addr->state) }}', '{{ $addr->pincode }}', this)">
+                                <i class="fas {{ $addr->label == 'Home' ? 'fa-home' : ($addr->label == 'Work' ? 'fa-briefcase' : 'fa-map-marker-alt') }} me-1"></i> {{ $addr->label }}
+                            </div>
                         @endforeach
-                    </select>
+                        <div class="addr-chip address-chip {{ !$default_addr ? 'active' : '' }}" onclick="setSavedAddress('', '', '', '', this)">
+                            <i class="fas fa-plus me-1"></i> New Address
+                        </div>
+                    </div>
+                @endif
+
+                <div id="new-address-fields" class="{{ isset($default_addr) ? 'd-none' : '' }}">
+                    <div class="field-box mb-2">
+                        <label for="street_address">Street address / Building</label>
+                        <input type="text" id="street_address" class="form-control" placeholder="House no, street, area" value="{{ $default_addr->street_address ?? '' }}">
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <div class="field-box">
+                                <label for="city">City</label>
+                                <input type="text" id="city" class="form-control" placeholder="City" value="{{ $default_addr->city ?? '' }}">
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="field-box">
+                                <label for="pincode">Pincode</label>
+                                <input type="text" id="pincode" class="form-control" placeholder="Pincode" value="{{ $default_addr->pincode ?? '' }}">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="field-box mb-2">
+                        <label for="state">State</label>
+                        <select id="state" class="form-select">
+                            <option value="">Select State</option>
+                            @php $states = ["Andhra Pradesh","Arunachal Pradesh","Assam","Bihar","Chhattisgarh","Goa","Gujarat","Haryana","Himachal Pradesh","Jharkhand","Karnataka","Kerala","Madhya Pradesh","Maharashtra","Manipur","Meghalaya","Mizoram","Nagaland","Odisha","Punjab","Rajasthan","Sikkim","Tamil Nadu","Telangana","Tripura","Uttar Pradesh","Uttarakhand","West Bengal","Delhi"]; @endphp
+                            @foreach($states as $s)
+                                <option value="{{ $s }}" {{ (isset($default_addr) && $default_addr->state == $s) ? 'selected' : '' }}>{{ $s }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                 </div>
+
+                @if(isset($customer))
+                    <div class="form-check mt-2 small" id="save-address-check-box">
+                        <input class="form-check-input" type="checkbox" id="save_address" value="1">
+                        <label class="form-check-label text-muted fw-semibold" for="save_address">Save this address</label>
+                        <input type="text" id="address_label" class="form-control form-control-sm mt-2 d-none" style="font-size: 12px; width: 170px;" placeholder="Label (Home/Work)">
+                    </div>
+                @endif
             </div>
 
-            @if(isset($customer))
-                <div class="form-check mt-2 small" id="save-address-check-box">
-                    <input class="form-check-input" type="checkbox" id="save_address" value="1">
-                    <label class="form-check-label text-muted fw-bold" for="save_address">Save this address</label>
-                    <input type="text" id="address_label" class="form-control form-control-sm border-0 bg-light rounded-pill px-3 mt-2 d-none" style="font-size: 11px; width: 150px;" placeholder="Label (Home/Work)">
-                </div>
+            <div class="field-box mb-3">
+                <label for="table_number">{{ $qrTable ? 'Your table' : 'Table number (optional)' }}</label>
+                <input type="text" id="table_number" class="form-control" maxlength="30" placeholder="e.g. 02" @if($qrTable) value="{{ $qrTable->name }}" readonly @endif>
+            </div>
+
+            @php
+                $payMethods = $tenant_info->onlineMenuPaymentMethods(in_array('PayU', $activeGateways)); // the server accepts exactly these
+            @endphp
+
+            @if($payMethods)
+            <div class="co-section">Payment</div>
+            <div class="row g-2 mb-2">
+                @if(in_array('Cash', $payMethods))
+                <div class="col-6"><input type="radio" class="btn-check" name="payment_method" id="p-cash" value="Cash" checked><label class="btn pay-opt" for="p-cash"><i class="fas fa-money-bill-wave me-2"></i> Cash</label></div>
+                @endif
+
+                @if(in_array('UPI', $payMethods))
+                {{-- Shown on phones (UPI apps); everywhere when it is the only way to pay --}}
+                <div class="col-6 {{ $payMethods === ['UPI'] ? '' : 'd-none' }}" id="upi-option"><input type="radio" class="btn-check" name="payment_method" id="p-upi" value="UPI" @checked($payMethods === ['UPI'])><label class="btn pay-opt" for="p-upi"><i class="fas fa-mobile-alt me-2"></i> UPI</label></div>
+                @endif
+                @if(in_array('PayU', $payMethods))
+                <div class="col-6"><input type="radio" class="btn-check" name="payment_method" id="p-payu" value="PayU" @checked(! in_array('Cash', $payMethods))><label class="btn pay-opt" for="p-payu"><i class="fas fa-credit-card me-2"></i> Online</label></div>
+                @endif
+            </div>
             @endif
         </div>
-        <div class="mb-4"><input type="text" id="table_number" class="form-control form-control-lg border-0 bg-light rounded-pill px-4" style="font-size: 14px;" placeholder="Table No (Optional)"></div>
-        @php
-            $paymentOptionsCount = 0;
-            if($tenant_info->cash_enabled) $paymentOptionsCount++;
-            if($tenant_info->online_enabled && (in_array('PayU', $activeGateways) || empty($activeGateways))) $paymentOptionsCount++;
-        @endphp
-
-        @if($paymentOptionsCount > 0)
-        <div class="mb-4">
-            <label class="small fw-bold text-muted mb-2 text-uppercase" style="font-size: 11px;">Payment Method</label>
-            <div class="row g-2">
-                @if($tenant_info->cash_enabled)
-                <div class="col-6"><input type="radio" class="btn-check" name="payment_method" id="p-cash" value="Cash" checked><label class="btn btn-outline-success w-100 py-3 fw-bold rounded-4 shadow-sm" for="p-cash"><i class="fas fa-money-bill-wave me-2"></i> Cash</label></div>
-                @endif
-                
-                @if($tenant_info->online_enabled && (in_array('PayU', $activeGateways) || empty($activeGateways)))
-                <div class="col-6 d-none" id="upi-option"><input type="radio" class="btn-check" name="payment_method" id="p-upi" value="UPI" {{ !$tenant_info->cash_enabled ? 'checked' : '' }}><label class="btn btn-outline-danger w-100 py-3 fw-bold rounded-4 shadow-sm" for="p-upi"><i class="fas fa-mobile-alt me-2"></i> UPI</label></div>
-                <div class="col-6"><input type="radio" class="btn-check" name="payment_method" id="p-payu" value="PayU" {{ !$tenant_info->cash_enabled ? 'checked' : '' }}><label class="btn btn-outline-dark w-100 py-3 fw-bold rounded-4 shadow-sm" for="p-payu"><i class="fas fa-credit-card me-2"></i> Online</label></div>
-                @endif
-            </div>
+        <div class="modal-footer co-footer d-block">
+            <div class="sum-line"><span>Total item(s)</span><span id="checkout-count">0</span></div>
+            <div class="sum-line total"><span>Total</span><span>₹<span id="checkout-total">0.00</span></span></div>
+            <span id="checkout-subtotal" class="d-none">0</span>
+            @if(!$tenant_info->dine_in_enabled && !$tenant_info->takeaway_enabled && !$tenant_info->home_delivery_enabled)
+                <div class="alert alert-warning rounded-4 text-center fw-bold mb-0">
+                    <i class="fas fa-exclamation-triangle me-2"></i> Ordering is currently disabled for this branch.
+                </div>
+            @else
+                <div id="checkout-error-msg" class="alert alert-danger rounded-4 fw-semibold small py-2 mb-2 d-none" role="alert"></div>
+                <button class="btn place-order-btn w-100" id="placeOrderBtn" onclick="submitOrder()"><i class="fas fa-check-circle me-2"></i> PLACE ORDER</button>
+            @endif
         </div>
-        @endif
-        <div class="px-2 d-flex justify-content-between mb-4 border-top pt-3 align-items-center"><h6 class="fw-bold mb-0">Total Amount</h6><h5 class="fw-bold text-success mb-0">₹<span id="checkout-total">0.00</span></h5><span id="checkout-subtotal" class="d-none">0</span></div>
-        @if(!$tenant_info->dine_in_enabled && !$tenant_info->takeaway_enabled && !$tenant_info->home_delivery_enabled)
-            <div class="alert alert-warning rounded-4 text-center fw-bold">
-                <i class="fas fa-exclamation-triangle me-2"></i> Ordering is currently disabled for this branch.
-            </div>
-        @else
-            <div id="checkout-error-msg" class="alert alert-danger rounded-4 fw-bold small py-2 d-none" role="alert"></div>
-            <button class="btn place-order-btn w-100" id="placeOrderBtn" onclick="submitOrder()"><i class="fas fa-check-circle me-2"></i> PLACE ORDER</button>
-        @endif
-    </div></div></div></div>
+    </div></div></div>
 
     <!-- Payment Status Polling Modal -->
     <div class="modal fade" id="paymentPendingModal" data-bs-backdrop="static" data-bs-keyboard="false">
@@ -667,13 +774,17 @@
     @endif
 
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="{{ asset('js/idempotency.js') }}?v={{ @filemtime(public_path('js/idempotency.js')) }}"></script>
+    <script src="{{ asset('js/modifiers.js') }}?v={{ @filemtime(public_path('js/modifiers.js')) }}"></script>
+    <script>window.itemModifiers = {{ Js::from($items->concat($recentItems)->mapWithKeys(fn($x) => [$x->id => $x->modifierMenu()])->filter()) }};</script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         let cart = JSON.parse(localStorage.getItem('cart') || '[]');
         let currentItem = null;
+        const qrTable = {{ Js::from($qrTable ? ['name' => $qrTable->name, 'token' => $qrTable->qr_token] : null) }}; // scanned QR code
         let modalQty = 1;
         const availableItemIds = {!! json_encode($items->pluck('id')->merge($recentItems->pluck('id'))->unique()->values()) !!};
-        const itemStockMap = {!! json_encode($items->pluck('stock_quantity', 'id')->merge($recentItems->pluck('stock_quantity', 'id'))->all()) !!};
+        const itemStockMap = {!! json_encode($items->pluck('stock_quantity', 'id')->union($recentItems->pluck('stock_quantity', 'id'))->all()) !!};
         
         $(document).ready(function() {
             renderCart();
@@ -697,6 +808,7 @@
                 $('#table_number').val('').parent().hide();
             } else if(val === 'Dine-in') { 
                 $('#delivery-address-box').slideUp(); 
+                if (qrTable) $('#table_number').val(qrTable.name);
                 $('#table_number').parent().show(); 
             } else {
                 $('#delivery-address-box').hide();
@@ -733,6 +845,7 @@
                 variants.forEach(v => { $("#m-variants-list").append(`<div class="flex-shrink-0"><input type="radio" class="btn-check" name="f_var" id="v_${v.id}" value="${v.id}" data-price="${v.price}" data-name="${v.name}"><label class="btn variant-btn rounded-pill px-4 py-2" for="v_${v.id}">${v.name} (+₹${v.price})</label></div>`); }); 
             } else { $("#m-variants-box").addClass("d-none"); }
             if(extras.length) { $("#m-extras-box").removeClass("d-none"); extras.forEach(e => { $("#m-extras-list").append(`<div class="flex-shrink-0"><input type="checkbox" class="btn-check m-extra-cb" id="e_${e.id}" value="${e.id}" data-price="${e.price}" data-name="${e.name}"><label class="btn extra-btn rounded-pill px-4 py-2" for="e_${e.id}">${e.name} (+₹${e.price})</label></div>`); }); } else { $("#m-extras-box").addClass("d-none"); }
+            AppModifiers.render("#m-modifiers", itemModifiers[id], { title: "modal-section-label", list: "d-flex flex-wrap gap-2", option: "flex-shrink-0", label: "btn extra-btn rounded-pill px-4 py-2" }, updateMTotal);
             let isAvailable = availableItemIds.includes(parseInt(id));
             if(!isAvailable) {
                 $("#foodModal button.add-to-cart-btn").prop("disabled", true).text("SOLD OUT");
@@ -757,11 +870,13 @@
             let v = parseFloat($("input[name='f_var']:checked").data("price") || 0); 
             let e = 0; 
             $(".m-extra-cb:checked").each(function(){ e += parseFloat($(this).data("price") || 0); }); 
-            $("#m-total").text(((t + v + e) * modalQty).toFixed(2)); 
+            $("#m-total").text(((t + v + e + AppModifiers.total()) * modalQty).toFixed(2)); 
         }
         $(document).on("change", "#foodModal .btn-check, #foodModal .m-extra-cb", updateMTotal);
         function addToCart() {
+            if(!AppModifiers.valid()) return;
             let v = $("input[name='f_var']:checked"); let ex = []; $(".m-extra-cb:checked").each(function(){ ex.push({ id: $(this).val(), price: parseFloat($(this).data("price")), name: $(this).data("name") }); });
+            ex = AppModifiers.selected().concat(ex);
             let p = parseFloat(currentItem.price || 0) + parseFloat(v.data("price") || 0) + ex.reduce((a, b) => a + b.price, 0);
             let finalName = currentItem.name;
             let vName = v.data("name") || 'Standard';
@@ -770,37 +885,40 @@
             cart.push({ item_id: currentItem.id, variant_id: v.val() || null, price: p, qty: modalQty, name: finalName, variant_name: vName, extras: ex });
             saveCart(); bootstrap.Modal.getInstance(document.getElementById("foodModal")).hide();
         }
+        const itemThumbMap = {!! json_encode($items->concat($recentItems)->mapWithKeys(fn($x) => [$x->id => ($x->image || $x->feature_image) ? asset('storage/'.$x->feature_thumb) : null])) !!};
+        function escHtml(s) { return $('<div>').text(s == null ? '' : String(s)).html(); }
         function renderCart() {
             let c = $("#cart-float"); let count = cart.reduce((a, b) => a + b.qty, 0); let total = cart.reduce((a, b) => a + (b.price * b.qty), 0);
             $("#cart-count").text(count); $("#cart-total-float").text(total.toFixed(2));
             count > 0 ? c.fadeIn().css("display", "flex") : c.fadeOut();
-            
-            let list = $("#checkout-list").empty(); 
+
+            let list = $("#checkout-list").empty();
             let hasOutOfStock = false;
-            cart.forEach((item, i) => { 
+            if(!cart.length) list.append('<div class="co-empty">Your cart is empty.</div>');
+            cart.forEach((item, i) => {
                 let isAvailable = availableItemIds.includes(parseInt(item.item_id));
                 if(!isAvailable) hasOutOfStock = true;
-                list.append(`<div class="py-2 border-bottom ${!isAvailable ? 'opacity-50' : ''}">
-                    <div class="d-flex justify-content-between align-items-start mb-1">
-                        <div style="max-width: 70%;">
-                            <span class="fw-bold small d-block">${item.name}</span>
-                            <span class="text-muted" style="font-size: 10px;">${item.variant_name}</span>
+                let thumb = itemThumbMap[item.item_id];
+                let notes = [item.variant_name].concat((item.extras || []).map(e => e.name)).filter(Boolean).map(escHtml).join(', ');
+                list.append(`<div class="co-item ${!isAvailable ? 'is-out' : ''}">
+                    <div class="co-thumb">${thumb ? `<img src="${thumb}" alt="" loading="lazy">` : '<i class="fas fa-utensils"></i>'}</div>
+                    <div class="co-info">
+                        <div class="co-name">${escHtml(item.name)}</div>
+                        <div class="co-variant">${notes}</div>
+                        <div class="co-foot">
+                            <span class="co-price">₹${(item.price * item.qty).toFixed(2)}</span>
+                            <div class="qty-mini">
+                                <button type="button" class="q-btn" onclick="updateCartQty(${i}, -1)" aria-label="Decrease"><i class="fas fa-minus"></i></button>
+                                <span>${item.qty}</span>
+                                <button type="button" class="q-btn plus" onclick="updateCartQty(${i}, 1)" aria-label="Increase"><i class="fas fa-plus"></i></button>
+                            </div>
                         </div>
-                        <div class="text-end">
-                            <span class="fw-bold small">₹${(item.price * item.qty).toFixed(2)}</span>
-                        </div>
+                        ${!isAvailable ? '<div class="co-out">OUT OF STOCK - REMOVE</div>' : ''}
                     </div>
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div class="d-flex align-items-center bg-light rounded-pill px-2 border" style="width: fit-content;">
-                            <button class="btn btn-sm p-0 text-danger" onclick="updateCartQty(${i}, -1)" style="font-size: 14px;"><i class="fas fa-minus-circle"></i></button>
-                            <span class="mx-2 fw-bold" style="font-size: 12px;">${item.qty}</span>
-                            <button class="btn btn-sm p-0 text-success" onclick="updateCartQty(${i}, 1)" style="font-size: 14px;"><i class="fas fa-plus-circle"></i></button>
-                        </div>
-                        <button class="btn btn-link text-danger p-0 text-decoration-none" onclick="removeFromCart(${i})" style="font-size: 12px;"><i class="fas fa-trash-alt"></i></button>
-                    </div>
-                    ${!isAvailable ? '<div class="text-danger fw-bold mt-1" style="font-size: 9px;">OUT OF STOCK - REMOVE</div>' : ''}
-                </div>`); 
+                    <button type="button" class="co-remove" onclick="removeFromCart(${i})" aria-label="Remove item"><i class="fas fa-times"></i></button>
+                </div>`);
             });
+            $("#checkout-count").text(count);
             $("#checkout-total, #checkout-subtotal").text(total.toFixed(2));
 
             if(hasOutOfStock) {
@@ -881,7 +999,7 @@
                 price: c.price, 
                 quantity: c.qty, 
                 total: (c.price || 0) * (c.qty || 1), 
-                extras: (c.extras || []).map(e => ({ id: e.id, price: e.price })) 
+                extras: AppModifiers.payload(c.extras) 
             }));
             $("#placeOrderBtn").prop("disabled", true).html('<i class="fas fa-spinner fa-spin me-2"></i> Processing...');
             
@@ -893,12 +1011,14 @@
 
             $.post("{{ route('home.store', [], false) }}", { 
                 _token: "{{ csrf_token() }}", 
+                idempotency_key: AppIdempotency.key('checkout'), // a double tap or retry returns the same order
                 honey_pot_field: $("#hp_checkout").val(),
                 customer_name: $("#cust_name").val(), 
                 customer_phone: $("#cust_phone").val(), 
                 order_type: $("input[name='order_type']:checked").val() || "Takeaway", 
                 payment_method: $("input[name='payment_method']:checked").val() || "Cash", 
                 table_number: $("#table_number").val(), 
+                table_token: qrTable ? qrTable.token : '',
                 delivery_address: full_addr, 
                 street_address: s_addr,
                 city: c_addr,
@@ -911,6 +1031,7 @@
                 grand_total: parseFloat($("#checkout-total").text()) 
             }, function(res) {
                 if(res.status) { 
+                    AppIdempotency.reset('checkout');
                     localStorage.removeItem('cart'); 
                     if(res.redirect_url) {
                         window.location.href = res.redirect_url;
@@ -921,6 +1042,12 @@
                     $("#placeOrderBtn").prop("disabled", false).html('<i class="fas fa-check-circle me-2"></i> PLACE ORDER');
                 }
             }).fail(function(xhr) {
+                if (xhr.status === 409) AppIdempotency.reset('checkout');
+                // The menu changed since this cart was filled: show the new prices, the customer decides
+                if (xhr.responseJSON && xhr.responseJSON.code === 'price_changed') {
+                    xhr.responseJSON.data.lines.forEach((line, i) => { if (cart[i]) cart[i].price = line.price; });
+                    saveCart();
+                }
                 let msg = 'Error placing order. Please try again.';
                 if(xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
                 if(xhr.responseJSON && xhr.responseJSON.errors) {
@@ -1155,7 +1282,7 @@
                         if(pCity) $("#city").val(pCity);
                         if(pState) $("#state").val(pState);
                         if(pPin) $("#pincode").val(pPin);
-                        if(pTable) $("#table_number").val(pTable);
+                        if(pTable && !qrTable) $("#table_number").val(pTable);
                         if(pPay) $(`input[name='payment_method'][value='${pPay}']`).prop('checked', true);
 
                         // Clean up

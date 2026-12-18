@@ -40,7 +40,7 @@
                             </td>
                             <td class="text-end fw-bold text-success">&#8377;{{ number_format($p->amount, 2) }}</td>
                             <td class="text-center align-middle">
-                                <span class="badge border border-success text-success px-2 py-1 rounded-pill small" style="font-size: 10px;">{{ $p->status }}</span>
+                                <span class="badge border border-success text-success px-2 py-1 rounded-pill small fs-2xs">{{ $p->status }}</span>
                             </td>
                             <td class="pe-4 text-nowrap">
                                 <div class="btn-group">

@@ -140,17 +140,17 @@
                 @foreach($order->items as $item)
                     <tr>
                         <td class="align-middle">
-                            <span class="fw-bold fs-6">{{ $item->item ? $item->item->name : 'No Item' }}
-                                {{ ($item->item && $item->item->default_size && !$item->variant) ? '- ' . $item->item->default_size : '' }}</span>
-                            @if($item->variant)
-                                <span class="badge bg-secondary ms-2">{{ $item->variant->name ?? 'Default' }}</span>
+                            <span class="fw-bold fs-6">{{ $item->display_name }}
+                                {{ $item->display_size ? '- ' . $item->display_size : '' }}</span>
+                            @if($item->display_variant)
+                                <span class="badge bg-secondary ms-2">{{ $item->display_variant }}</span>
                             @endif
 
                             @if($item->extras->count() > 0)
                                 <div class="mt-1 small text-muted">
-                                    <i class="fas fa-plus text-success" style="font-size: 10px;"></i>
+                                    <i class="fas fa-plus text-success fs-2xs"></i>
                                     @foreach($item->extras as $e)
-                                        {{ $e->extra->name ?? 'Extra' }}
+                                        {{ $e->display_name }}
                                         (+₹{{ number_format($e->price, 2) }}){{ !$loop->last ? ', ' : '' }}
                                     @endforeach
                                 </div>

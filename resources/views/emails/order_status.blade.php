@@ -17,7 +17,7 @@ Your order has been successfully delivered. We hope you enjoy it!
 
 **Order Summary:**
 @foreach($order->items as $item)
-- {{ $item->quantity }}x {{ $item->item->name ?? 'Item' }}
+- {{ $item->quantity }}x {{ $item->display_name }}
 @endforeach
 
 <x-mail::button :url="route('home')">

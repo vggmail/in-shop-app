@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Tenancy\HostResolver;
+use App\Tenancy\TenantManager;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -11,9 +13,45 @@ class IdentifyTenant
     /**
      * Handle an incoming request.
      *
+     * The resolved context ('central', 'admin', 'tenant', 'fallback' or
+     * 'legacy') is bound as app('tenancy.context') for the RestrictToHost
+     * middleware. See config/tenancy.php.
+     *
      * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
      */
     public function handle(Request $request, Closure $next): Response
+    {
+        [$context, $subdomain] = app(HostResolver::class)->resolve($request->getHost());
+
+        app()->instance('tenancy.context', $context);
+
+        switch ($context) {
+            case HostResolver::LEGACY:
+                return $this->handleLegacy($request, $next);
+
+            case HostResolver::CENTRAL:
+            case HostResolver::ADMIN:
+                app(TenantManager::class)->initializeCentral();
+                return $next($request);
+
+            case HostResolver::TENANT:
+                $this->initializeTenant($subdomain);
+                return $next($request);
+
+            case HostResolver::FALLBACK:
+                $this->shareFallbackTenant();
+                return $next($request);
+
+            default:
+                abort(404);
+        }
+    }
+
+    /**
+     * Behaviour from before the domains were configured: every subdomain is a
+     * cafe, and hosts without one use the first tenant.
+     */
+    private function handleLegacy(Request $request, Closure $next): Response
     {
         $host = $request->getHost();
         $parts = explode('.', $host);
@@ -34,7 +72,7 @@ class IdentifyTenant
             // Handle single-word hosts (e.g., http://retail/) where count is 1
             if (count($parts) === 1 && $parts[0] !== 'localhost' && $parts[0] !== '127') {
                 $subdomain = $parts[0];
-            } 
+            }
             // Handle multi-part hosts (e.g., retail.domain.com or retail.localhost)
             else if (count($parts) >= 2) {
                 if ($parts[0] !== 'localhost' && $parts[0] !== '127') {
@@ -61,6 +99,27 @@ class IdentifyTenant
             throw $e;
         }
 
+        $this->guardTenant($tenant, $subdomain);
+
+        // Switch the 'tenant' connection to this tenant's database and make it the default
+        app(TenantManager::class)->initialize($tenant);
+        app()->instance('is_tenant_subdomain', true);
+
+        return $next($request);
+    }
+
+    private function initializeTenant(string $subdomain): void
+    {
+        $tenant = \App\Models\Tenant::on('mysql')->where('subdomain', $subdomain)->where('is_active', true)->first();
+
+        $this->guardTenant($tenant, $subdomain);
+
+        app(TenantManager::class)->initialize($tenant);
+        app()->instance('is_tenant_subdomain', true);
+    }
+
+    private function guardTenant(?\App\Models\Tenant $tenant, string $subdomain): void
+    {
         if (!$tenant) {
             abort(404, "Shop '$subdomain' not found or inactive.");
         }
@@ -69,35 +128,6 @@ class IdentifyTenant
         if ($tenant->expires_at && $tenant->expires_at->isPast()) {
             abort(403, "Your subscription for '$subdomain' has expired. Please contact the administrator.");
         }
-
-        // Configure the 'tenant' connection dynamically: prefix + subdomain
-        $prefix = config('database.tenant_prefix', '');
-        if (empty($prefix)) {
-            // Auto-detect prefix from database username for cPanel environments
-            $dbUsername = config('database.connections.mysql.username', '');
-            if (str_contains($dbUsername, '_')) {
-                $parts = explode('_', $dbUsername);
-                $prefix = $parts[0] . '_';
-            }
-        }
-        $dbName = $prefix . $subdomain;
-        if ($dbName === 'localhost') {
-            $dbName = config('database.connections.mysql.database');
-        }
-
-        \Illuminate\Support\Facades\Config::set('database.connections.tenant.database', $dbName);
-        \Illuminate\Support\Facades\DB::purge('tenant');
-        \Illuminate\Support\Facades\DB::reconnect('tenant');
-
-        // Force all subsequent database calls to use the tenant connection by default
-        \Illuminate\Support\Facades\DB::setDefaultConnection('tenant');
-
-        // Inject the tenant model into the request and view sharing
-        app()->instance('tenant', $tenant);
-        app()->instance('is_tenant_subdomain', true);
-        view()->share('tenant_info', $tenant);
-
-        return $next($request);
     }
 
     /**
@@ -108,30 +138,7 @@ class IdentifyTenant
         try {
             $tenant = \App\Models\Tenant::on('mysql')->first();
             if ($tenant) {
-                app()->instance('tenant', $tenant);
-                view()->share('tenant_info', $tenant);
-
-                // Configure the 'tenant' connection dynamically: prefix + subdomain
-                $prefix = config('database.tenant_prefix', '');
-                if (empty($prefix)) {
-                    // Auto-detect prefix from database username for cPanel environments
-                    $dbUsername = config('database.connections.mysql.username', '');
-                    if (str_contains($dbUsername, '_')) {
-                        $parts = explode('_', $dbUsername);
-                        $prefix = $parts[0] . '_';
-                    }
-                }
-                $dbName = $prefix . $tenant->subdomain;
-                if ($dbName === 'localhost') {
-                    $dbName = config('database.connections.mysql.database');
-                }
-
-                \Illuminate\Support\Facades\Config::set('database.connections.tenant.database', $dbName);
-                \Illuminate\Support\Facades\DB::purge('tenant');
-                \Illuminate\Support\Facades\DB::reconnect('tenant');
-
-                // Force all subsequent database calls to use the tenant connection by default
-                \Illuminate\Support\Facades\DB::setDefaultConnection('tenant');
+                app(TenantManager::class)->initialize($tenant);
             }
         } catch (\Exception $e) {
             // Silently fail if tenants table doesn't exist

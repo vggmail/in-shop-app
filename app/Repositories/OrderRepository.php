@@ -5,12 +5,13 @@ use App\Models\OrderItem;
 use App\Models\OrderItemExtra;
 use App\Models\Payment;
 use App\Models\Customer;
+use App\Models\RestaurantTable;
 use App\Services\WhatsAppService;
 use DB;
 
 class OrderRepository extends BaseRepository
 {
-    public function __construct(Order $model)
+    public function __construct(Order $model, private \App\Services\Orders\OrderPricer $pricer)
     {
         parent::__construct($model);
     }
@@ -33,16 +34,44 @@ class OrderRepository extends BaseRepository
     public function createOrder($data)
     {
         \Illuminate\Support\Facades\Log::info("OrderRepo: Creating order for customer phone: " . ($data["customer_phone"] ?? 'N/A'));
+        $sequence = app(\App\Services\Orders\OrderSequence::class);
+        $idempotencyKey = $data["idempotency_key"] ?? null;
+        $fingerprint = $idempotencyKey ? \App\Services\Orders\IdempotencyKey::fingerprint($data) : null;
+
         DB::beginTransaction();
         try {
-            $orderNum = "ORD-" . date('YmdHis') . rand(10, 99);
+            // First statement of the transaction: locks today's sequence row, so order
+            // numbers, tokens and stock checks of simultaneous orders do not collide.
+            $orderNum = $sequence->nextOrderNumber();
+
+            // Same submit sent again (double click, retry after a lost response):
+            // hand back the order already made instead of creating a second one.
+            if ($idempotencyKey) {
+                $existing = Order::withTrashed()->where("idempotency_key", $idempotencyKey)->lockForUpdate()->first();
+                if ($existing) {
+                    DB::rollBack();
+                    if ($existing->idempotency_hash !== $fingerprint) {
+                        throw new \App\Services\Orders\IdempotencyConflict($existing);
+                    }
+                    \Illuminate\Support\Facades\Log::info("OrderRepo: duplicate submit, returning existing order " . $existing->order_number);
+                    $existing->idempotentReplay = true;
+
+                    return $existing;
+                }
+            }
+
+            $fromStaff = ($data["source"] ?? "Online") === "POS";
+            $quote = $this->pricer->quote($data["items"] ?? [], ! $fromStaff, $data["coupon_id"] ?? null);
+            if (isset($data["grand_total"]) && ! $quote->matches($data["grand_total"])) {
+                throw new \App\Services\Orders\PriceChanged($quote);
+            }
 
             $customerId = $data["customer_id"] ?? null;
             if (!$customerId && !empty($data["customer_phone"])) {
-                $customerName = !empty($data["customer_name"]) ? $data["customer_name"] : "Guest Customer";
-                $customer = Customer::updateOrCreate(
+                // A known customer keeps their name: anyone can type a phone number
+                $customer = Customer::firstOrCreate(
                     ["phone" => $data["customer_phone"]],
-                    ["name" => $customerName]
+                    ["name" => !empty($data["customer_name"]) ? $data["customer_name"] : "Guest Customer"]
                 );
                 $customerId = $customer->id;
                 \Illuminate\Support\Facades\Log::info("OrderRepo: Customer created/found ID: " . $customerId);
@@ -50,86 +79,82 @@ class OrderRepository extends BaseRepository
 
             $isOnline = in_array($data["payment_method"], ["PayU", "UPI", "Online"]);
             
-            // Reusable Token Logic
-            $startToken = (app()->bound('tenant') ? app('tenant')->starting_token : 100) ?: 100;
-            $activeTokens = Order::whereNotIn('status', ['Completed', 'Cancelled'])
-                ->whereNotNull('token_number')
-                ->pluck('token_number')
-                ->toArray();
-            
-            $tokenNumber = $startToken;
-            while (in_array($tokenNumber, $activeTokens)) {
-                $tokenNumber++;
-            }
+            // Reusable tokens: lowest free one from the cafe's starting token
+            $startToken = (int) ((app()->bound('tenant') ? app('tenant')->starting_token : 100) ?: 100);
+            $tokenNumber = $sequence->nextToken($startToken);
+
+            $table = $this->tableFor($data);
 
             $order = Order::create([
                 "order_number" => $orderNum,
+                "idempotency_key" => $idempotencyKey,
+                "idempotency_hash" => $fingerprint,
                 "token_number" => $tokenNumber,
                 "customer_id" => $customerId,
-                "coupon_id" => $data["coupon_id"] ?? null,
+                "coupon_id" => $quote->coupon?->id,
                 "order_type" => $data["order_type"],
                 "source" => $data["source"] ?? "Online",
-                "table_number" => $data["table_number"] ?? null,
+                "table_id" => $table?->id,
+                "table_number" => $data["order_type"] === "Dine-in" ? ($table?->name ?? $data["table_number"] ?? null) : null,
                 "delivery_address" => $data["delivery_address"] ?? null,
                 "note" => $data["note"] ?? null,
-                "total_amount" => $data["total_amount"],
-                "discount_amount" => $data["discount_amount"] ?? 0,
-                "grand_total" => $data["grand_total"],
+                "total_amount" => $quote->subtotal,
+                "discount_amount" => $quote->discount,
+                "grand_total" => $quote->total(),
                 "payment_method" => $data["payment_method"],
-                "payment_status" => $data["payment_status"] ?? ($data["grand_total"] > 0 && $data["payment_method"] != "Pending" && !$isOnline ? "Paid" : "Pending"),
-                "status" => ($isOnline && ($data["source"] ?? "Online") !== "POS") ? "Pending Payment" : "Preparing",
+                "payment_status" => $data["payment_status"] ?? ($quote->total() > 0 && $data["payment_method"] != "Pending" && !$isOnline ? "Paid" : "Pending"),
+                "status" => ($isOnline && ! $fromStaff) ? "Pending Payment" : "Preparing",
             ]);
             \Illuminate\Support\Facades\Log::info("OrderRepo: Order record created ID: " . $order->id . " Num: " . $orderNum);
 
-            if (!empty($data["items"]) && is_array($data["items"])) {
-                foreach ($data["items"] as $item) {
-                    $itemModel = \App\Models\Item::find($item["item_id"]);
-                    if (!$itemModel || $itemModel->stock_quantity < $item["quantity"]) {
-                        \Illuminate\Support\Facades\Log::error("OrderRepo Error: Insufficient stock for Item ID: " . ($item["item_id"] ?? 'Unknown'));
-                        throw new \Exception("Item '" . ($itemModel ? $itemModel->name : "Unknown") . "' is out of stock or insufficient quantity!");
-                    }
+            // The guests are here: the reservation has done its job
+            if ($table?->is_reserved) {
+                $table->update(["reserved_at" => null, "reserved_for" => null]);
+            }
 
-                    $oi = OrderItem::create([
-                        "order_id" => $order->id,
-                        "item_id" => $item["item_id"],
-                        "item_variant_id" => $item["variant_id"] ?? null,
-                        "price" => $item["price"],
-                        "quantity" => $item["quantity"],
-                        "total" => $item["total"]
+            foreach ($quote->lines as $line) {
+                $item = $line["item"];
+                $oi = OrderItem::create([
+                    "item_name" => $item->name,
+                    "variant_name" => $line["variant"]?->name,
+                    "default_size" => $item->default_size,
+                    "order_id" => $order->id,
+                    "item_id" => $item->id,
+                    "item_variant_id" => $line["variant"]?->id,
+                    "price" => $line["price"],
+                    "quantity" => $line["quantity"],
+                    "total" => $line["total"]
+                ]);
+
+                // Reduce Stock
+                $item->decrement("stock_quantity", $line["quantity"]);
+
+                // Deduct Ingredients (Recipe)
+                $ingredients = \App\Models\ItemIngredient::where('item_id', $item->id)
+                    ->where(function($q) use ($line) {
+                        $q->whereNull('variant_id')
+                          ->orWhere('variant_id', $line["variant"]?->id);
+                    })->get();
+
+                foreach ($ingredients as $recipe) {
+                    \App\Models\Ingredient::where('id', $recipe->ingredient_id)
+                        ->decrement('stock_quantity', $recipe->quantity * $line["quantity"]);
+                }
+
+                foreach ($line["add_ons"] as $addOn) {
+                    OrderItemExtra::create([
+                        "order_item_id" => $oi->id,
+                        $addOn instanceof \App\Models\ModifierOption ? "modifier_option_id" : "item_extra_id" => $addOn->id,
+                        "name" => $addOn->name,
+                        "price" => $addOn->price
                     ]);
-
-                    // Reduce Stock
-                    $itemModel->decrement("stock_quantity", $item["quantity"]);
-
-                    // Deduct Ingredients (Recipe)
-                    $ingredients = \App\Models\ItemIngredient::where('item_id', $item["item_id"])
-                        ->where(function($q) use ($item) {
-                            $q->whereNull('variant_id')
-                              ->orWhere('variant_id', $item["variant_id"] ?? null);
-                        })->get();
-
-                    foreach ($ingredients as $recipe) {
-                        $totalDeduct = $recipe->quantity * $item["quantity"];
-                        \App\Models\Ingredient::where('id', $recipe->ingredient_id)
-                            ->decrement('stock_quantity', $totalDeduct);
-                    }
-
-                    if (!empty($item["extras"])) {
-                        foreach ($item["extras"] as $extra) {
-                            OrderItemExtra::create([
-                                "order_item_id" => $oi->id,
-                                "item_extra_id" => $extra["id"],
-                                "price" => $extra["price"]
-                            ]);
-                        }
-                    }
                 }
             }
 
             Payment::create([
                 "order_id" => $order->id,
                 "method" => $data["payment_method"],
-                "amount" => $data["grand_total"],
+                "amount" => $order->grand_total,
                 "date" => date("Y-m-d"),
                 "status" => $order->payment_status
             ]);
@@ -139,7 +164,7 @@ class OrderRepository extends BaseRepository
                 $customer = Customer::find($customerId);
                 if ($customer) {
                     $customer->increment("total_orders");
-                    $customer->increment("total_spending", $data["grand_total"]);
+                    $customer->increment("total_spending", $order->grand_total);
 
                     if (!empty($data["save_address"]) && !empty($data["street_address"])) {
                         \App\Models\CustomerAddress::updateOrCreate(
@@ -174,11 +199,36 @@ class OrderRepository extends BaseRepository
             }
 
             return $order;
+        } catch (\App\Services\Orders\IdempotencyConflict $e) {
+            throw $e; // already rolled back
+        } catch (\App\Services\Orders\PriceChanged $e) {
+            DB::rollBack(); // nothing ordered; not an error worth logging as one
+            throw $e;
         } catch (\Exception $e) {
-            DB::rollBack();
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
             \Illuminate\Support\Facades\Log::error("OrderRepo Exception: " . $e->getMessage());
             throw $e;
         }
+    }
+
+    /**
+     * The table of a dine-in order: from the QR code the guest scanned, or the
+     * number typed at the counter. A "table_id" sent by the client is ignored.
+     */
+    private function tableFor(array $data): ?RestaurantTable
+    {
+        if ($data["order_type"] !== "Dine-in") {
+            return null;
+        }
+        if (!empty($data["table_token"])) {
+            $table = is_string($data["table_token"]) ? RestaurantTable::findByToken($data["table_token"]) : null;
+
+            return $table ?? throw new \Exception("This table's QR code is no longer valid. Please scan the code on your table again, or ask our staff.");
+        }
+
+        return RestaurantTable::findByName($data["table_number"] ?? null);
     }
 
     public function sendInvoiceEmail($order)

@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 
+use App\Http\Requests\SaveCategoryRequest;
 use App\Models\Category;
+use App\Services\Menu\MenuSorter;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
 
@@ -12,21 +14,14 @@ class CategoryController extends Controller
 {
     public function index()
     {
-        $categories = Category::with('parent')->withCount('children', 'items')->get();
-        $allCategories = Category::all();
+        $categories = Category::with('parent')->withCount('children', 'items')->ordered()->get();
+        $allCategories = Category::with('parent')->ordered()->get();
         return view("admin.categories.index", compact("categories", "allCategories"));
     }
 
-    public function store(Request $request)
+    public function store(SaveCategoryRequest $request)
     {
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'parent_id' => 'nullable|exists:categories,id',
-            'image_file' => 'nullable|image|max:2048',
-            'is_active' => 'boolean'
-        ]);
-
-        $data = $request->except('image_file');
+        $data = $request->safe()->except('image_file');
         
         $data['is_active'] = $request->has('is_active') ? 1 : 0;
 
@@ -38,18 +33,11 @@ class CategoryController extends Controller
         return redirect()->back()->with("success", "Category created successfully.");
     }
 
-    public function update(Request $request, $id)
+    public function update(SaveCategoryRequest $request, $id)
     {
         $category = Category::findOrFail($id);
         
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'parent_id' => 'nullable|exists:categories,id|not_in:'.$id,
-            'image_file' => 'nullable|image|max:2048',
-            'is_active' => 'boolean'
-        ]);
-
-        $data = $request->except('image_file');
+        $data = $request->safe()->except('image_file');
         
         $data['is_active'] = $request->has('is_active') ? 1 : 0;
 
@@ -63,6 +51,14 @@ class CategoryController extends Controller
 
         $category->update($data);
         return redirect()->back()->with("success", "Category updated successfully.");
+    }
+
+    public function reorder(Request $request, MenuSorter $sorter)
+    {
+        $data = $request->validate(['ids' => 'required|array|max:5000', 'ids.*' => 'integer']);
+        $sorter->save(Category::class, $data['ids']);
+
+        return response()->json(['status' => true]);
     }
 
     public function destroy($id)

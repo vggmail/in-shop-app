@@ -97,10 +97,10 @@
             @foreach($order->items as $item)
             <tr>
                 <td style="padding-bottom: 5px;">
-                    <div class="fw-bold text-dark">{{ $item->item->name ?? 'Item' }}</div>
+                    <div class="fw-bold text-dark">{{ $item->display_name }}</div>
                     <div class="small text-muted" style="font-size: 10px;">
-                        @if($item->variant) {{ $item->variant->name }} @endif
-                        @if($item->extras->count() > 0) | Extras: {{ $item->extras->map(fn($e) => $e->extra->name)->join(', ') }} @endif
+                        {{ $item->display_variant }}
+                        @if($item->extras->count() > 0) | Extras: {{ $item->extra_names }} @endif
                     </div>
                 </td>
                 <td class="text-center align-middle">{{ $item->quantity }}</td>

@@ -48,7 +48,7 @@
             <div>
                 <div class="order-number">
                     <span class="token-badge {{ !$order->token_number ? 'token-na' : '' }}">Token #{{ $order->token_number ?? 'N/A' }}</span>
-                    <div style="font-size:0.7rem; color:#94a3b8; font-weight:500; margin-top:2px;">
+                    <div style="font-size:var(--fs-xs); color:var(--app-text-4); font-weight:500; margin-top:2px;">
                         ORD #{{ $order->order_number }}
                         @if($order->table_number)
                              · Table {{ $order->table_number }}
@@ -60,7 +60,7 @@
                     <span class="order-timer" data-created="{{ $order->created_at->timestamp }}">{{ $ageMinutes }}m ago</span>
                 </div>
                 @if($order->customer)
-                    <div style="font-size:0.7rem; color:#64748b; margin-top:3px;">
+                    <div style="font-size:var(--fs-xs); color:var(--app-text-3); margin-top:3px;">
                         <i class="fas fa-user me-1"></i>{{ $order->customer->name }}
                     </div>
                 @endif
@@ -71,7 +71,7 @@
                     @if($order->source === 'Online') · Online @endif
                 </span>
                 @if($isReady)
-                    <div style="font-size:0.7rem; color:#22c55e; font-weight:700; margin-top:4px;">
+                    <div style="font-size:var(--fs-xs); color:#22c55e; font-weight:700; margin-top:4px;">
                         <i class="fas fa-check-circle me-1"></i>READY
                     </div>
                 @endif
@@ -85,18 +85,18 @@
                 <div class="item-qty">{{ $item->quantity }}</div>
                 <div class="item-info">
                     <div class="item-name">
-                        {{ $item->item ? $item->item->name : 'Item #' . $item->item_id }}
-                        @if($item->item && $item->item->default_size && !$item->variant)
-                            <span style="font-weight:500; color:#94a3b8;"> · {{ $item->item->default_size }}</span>
+                        {{ $item->display_name }}
+                        @if($item->display_size)
+                            <span style="font-weight:500; color:var(--app-text-4);"> · {{ $item->display_size }}</span>
                         @endif
                     </div>
-                    @if($item->variant)
-                        <div class="item-variant"><i class="fas fa-tag me-1"></i>{{ $item->variant->name }}</div>
+                    @if($item->display_variant)
+                        <div class="item-variant"><i class="fas fa-tag me-1"></i>{{ $item->display_variant }}</div>
                     @endif
                     @if($item->extras->count() > 0)
                         <div class="item-extras">
                             <i class="fas fa-plus-circle me-1"></i>
-                            {{ $item->extras->map(fn($e) => $e->extra->name ?? 'Extra')->join(', ') }}
+                            {{ $item->extra_names }}
                         </div>
                     @endif
                 </div>
@@ -145,6 +145,7 @@
     const CSRF = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
     let currentFilter = 'all';
     let knownOrderIds = new Set([{{ $orders->pluck('id')->join(',') }}]);
+    const dismissedIds = new Set();
     let preparingCount = {{ $orders->where('status','Preparing')->count() }};
     let readyCount     = {{ $orders->where('status','Ready')->count() }};
 
@@ -217,7 +218,7 @@
             card.style.transform = 'scale(0.9)';
             setTimeout(() => {
                 card.remove();
-                knownOrderIds.delete(orderId);
+                dismissedIds.add(orderId); // stays hidden on this screen; the live sync will not bring it back
                 checkEmptyState();
             }, 320);
         }
@@ -260,38 +261,42 @@
         });
     }
 
-    // Auto-refresh: poll for new orders every 8 seconds
-    function pollNewOrders() {
-        fetch(`/cp/kds/poll`, {
-            headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': CSRF }
-        })
-        .then(r => r.json())
-        .then(data => {
-            preparingCount = data.preparing_count;
-            readyCount     = data.ready_count;
-            updateCounters();
+    // Live sync with the server (shared poller, see public/js/realtime.js):
+    // new orders appear, and orders changed or closed on another screen
+    // (counter, POS, order list) update or leave this one.
+    function syncKDS(data) {
+        preparingCount = data.preparing_count;
+        readyCount     = data.ready_count;
+        updateCounters();
 
-            // Inject new order cards
-            data.orders.forEach(order => {
-                if (!knownOrderIds.has(order.id)) {
-                    knownOrderIds.add(order.id);
-                    // Remove empty state if present
-                    const empty = document.getElementById('kds-empty-state');
-                    if (empty) empty.remove();
+        const board = document.getElementById('kds-board');
+        const live  = new Map(data.orders.map(o => [String(o.id), o]));
 
-                    const board = document.getElementById('kds-board');
-                    board.insertAdjacentHTML('afterbegin', renderOrderCard(order));
-                    preparingCount++;
-                    playChime('new');
-                }
-            });
+        document.querySelectorAll('#kds-board .kds-card[id^="kds-card-"]').forEach(card => {
+            const id = card.id.replace('kds-card-', '');
+            const order = live.get(id);
+            if (!order) {
+                card.remove();                                   // completed / cancelled elsewhere
+            } else if (card.getAttribute('data-status') !== order.status) {
+                card.outerHTML = renderOrderCard(order, false);  // e.g. marked Ready elsewhere
+            }
+        });
 
-            // Update timer urgency on all cards
-            updateTimers();
-        })
-        .catch(() => {});
+        data.orders.forEach(order => {
+            if (!knownOrderIds.has(order.id) && !dismissedIds.has(order.id)) {
+                knownOrderIds.add(order.id);
+                const empty = document.getElementById('kds-empty-state');
+                if (empty) empty.remove();
+                board.insertAdjacentHTML('afterbegin', renderOrderCard(order, true));
+                playChime('new');
+            }
+        });
+
+        checkEmptyState();
+        updateTimers();
+        applyFilter(currentFilter);
     }
-    setInterval(pollNewOrders, 8000);
+    const kdsFeed = AppRealtime.subscribe('kds', { url: @json(route('kds.poll', [], false)), onData: syncKDS });
 
     // Live wait timers
     function updateTimers() {
@@ -313,10 +318,17 @@
     setInterval(updateTimers, 30000);
     updateTimers();
 
-    // Render a new order card HTML from poll data
-    function renderOrderCard(o) {
+    // Text from orders (names, notes) is escaped: a customer note must never run as code here
+    function esc(v) {
+        return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    // Render an order card from poll data (isNew: animate it in)
+    function renderOrderCard(o, isNew = true) {
+        const id = parseInt(o.id, 10);
+        const isReady = o.status === 'Ready';
         const ageM = Math.floor((Date.now() / 1000 - o.created_at_ts) / 60);
-        const urgency = ageM >= 20 ? 'urgent' : (ageM >= 10 ? 'warning' : '');
+        const urgency = isReady ? 'ready' : (ageM >= 20 ? 'urgent' : (ageM >= 10 ? 'warning' : ''));
         const timerCls = ageM >= 20 ? 'timer-urgent' : (ageM >= 10 ? 'timer-warn' : 'timer-ok');
         const typeSlug = (o.order_type || '').toLowerCase().replace(/\s/g,'');
         const badgeCls = typeSlug === 'homedelivery' ? 'badge-delivery'
@@ -325,45 +337,51 @@
 
         let itemsHtml = (o.items || []).map(item => `
             <div class="kds-item">
-                <div class="item-qty">${item.quantity}</div>
+                <div class="item-qty">${esc(item.quantity)}</div>
                 <div class="item-info">
-                    <div class="item-name">${item.name}${item.variant ? ' · <span style="color:#94a3b8;">' + item.variant + '</span>' : ''}</div>
-                    ${item.extras ? '<div class="item-extras"><i class="fas fa-plus-circle me-1"></i>' + item.extras + '</div>' : ''}
+                    <div class="item-name">${esc(item.name)}${item.variant ? ' · <span style="color:var(--app-text-4);">' + esc(item.variant) + '</span>' : ''}</div>
+                    ${item.extras ? '<div class="item-extras"><i class="fas fa-plus-circle me-1"></i>' + esc(item.extras) + '</div>' : ''}
                 </div>
             </div>`).join('');
 
-        let noteHtml = o.note ? `<div class="kds-note"><i class="fas fa-sticky-note me-2"></i>${o.note}</div>` : '';
+        let noteHtml = o.note ? `<div class="kds-note"><i class="fas fa-sticky-note me-2"></i>${esc(o.note)}</div>` : '';
+
+        const actionBtn = isReady
+            ? `<button class="btn-kds-ready" style="background:linear-gradient(135deg,#6366f1,#4f46e5);" onclick="markKDSStatus(${id}, 'Completed', this)">
+                    <i class="fas fa-check-double"></i> Mark Completed
+               </button>`
+            : `<button class="btn-kds-ready" onclick="markKDSStatus(${id}, 'Ready', this)">
+                    <i class="fas fa-bell"></i> Mark Ready
+               </button>`;
 
         return `
-        <div class="kds-card ${urgency} new-order" id="kds-card-${o.id}"
-             data-status="Preparing" data-type="${o.order_type}"
-             data-created="${o.created_at_ts}">
+        <div class="kds-card ${urgency} ${isNew ? 'new-order' : ''}" id="kds-card-${id}"
+             data-status="${esc(o.status)}" data-type="${esc(o.order_type)}"
+             data-created="${parseInt(o.created_at_ts, 10)}">
             <div class="kds-card-header">
                 <div>
                     <div class="order-number">
-                        <span class="token-badge ${!o.token_number ? 'token-na' : ''}">Token #${o.token_number || 'N/A'}</span>
-                        <div style="font-size:0.7rem; color:#94a3b8; font-weight:500; margin-top:2px;">
-                            ORD #${o.order_number}
-                            ${o.table_number ? ' · Table ' + o.table_number : ''}
+                        <span class="token-badge ${!o.token_number ? 'token-na' : ''}">Token #${esc(o.token_number || 'N/A')}</span>
+                        <div style="font-size:var(--fs-xs); color:var(--app-text-4); font-weight:500; margin-top:2px;">
+                            ORD #${esc(o.order_number)}
+                            ${o.table_number ? ' · Table ' + esc(o.table_number) : ''}
                         </div>
                     </div>
                     <div class="wait-timer ${timerCls}">
                         <i class="fas fa-clock"></i>
-                        <span class="order-timer" data-created="${o.created_at_ts}">${ageM}m ago</span>
+                        <span class="order-timer" data-created="${parseInt(o.created_at_ts, 10)}">${ageM}m ago</span>
                     </div>
-                    ${o.customer ? '<div style="font-size:0.7rem;color:#64748b;margin-top:3px;"><i class="fas fa-user me-1"></i>' + o.customer + '</div>' : ''}
+                    ${o.customer ? '<div style="font-size:var(--fs-xs);color:var(--app-text-3);margin-top:3px;"><i class="fas fa-user me-1"></i>' + esc(o.customer) + '</div>' : ''}
                 </div>
                 <div class="text-end">
-                    <span class="order-type-badge ${badgeCls}">${o.order_type === 'Home Delivery' ? 'Delivery' : o.order_type}${o.source === 'Online' ? ' · Online' : ''}</span>
+                    <span class="order-type-badge ${badgeCls}">${esc(o.order_type === 'Home Delivery' ? 'Delivery' : o.order_type)}${o.source === 'Online' ? ' · Online' : ''}</span>
                 </div>
             </div>
             <div class="kds-items">${itemsHtml}</div>
             ${noteHtml}
             <div class="kds-card-footer">
-                <button class="btn-kds-ready" onclick="markKDSStatus(${o.id}, 'Ready', this)">
-                    <i class="fas fa-bell"></i> Mark Ready
-                </button>
-                <button class="btn-kds-done" onclick="dismissCard(${o.id})" title="Dismiss">
+                ${actionBtn}
+                <button class="btn-kds-done" onclick="dismissCard(${id})" title="Dismiss">
                     <i class="fas fa-times"></i>
                 </button>
             </div>

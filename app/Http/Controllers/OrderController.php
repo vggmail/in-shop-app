@@ -34,7 +34,7 @@ class OrderController extends Controller
             ->where('created_at', '>=', now()->subDays(90))
             ->whereNotNull('item_id')
             ->whereHas('item', function ($q) {
-                $q->where('stock_quantity', '>', 0);
+                $q->where('stock_quantity', '>', 0)->where('is_available', 1);
             })
             ->groupBy('item_id')
             ->orderByDesc('order_count')
@@ -47,14 +47,16 @@ class OrderController extends Controller
             })->values();
         } else {
             // Fallback: take last 16 in-stock items
-            $topItems = $items->where('stock_quantity', '>', 0)->sortByDesc('id')->take(16)->values();
+            $topItems = $items->where('stock_quantity', '>', 0)->where('is_available', 1)->sortByDesc('id')->take(16)->values();
         }
 
         $activeHappyHour = \App\Models\HappyHour::where('is_active', true)->get()->first(function($hh) {
             return $hh->isActiveNow();
         });
 
-        return view("admin.pos.index", compact("items", "customers", "topItems", "activeHappyHour"));
+        $tables = \App\Models\RestaurantTable::active()->ordered()->get(['name', 'section']);
+
+        return view("admin.pos.index", compact("items", "customers", "topItems", "activeHappyHour", "tables"));
     }
 
     public function store(StoreOrderRequest $request)
@@ -62,14 +64,22 @@ class OrderController extends Controller
         try {
             $data = $request->validated();
             $data['source'] = 'POS';
+            $data['idempotency_key'] = \App\Services\Orders\IdempotencyKey::from($request);
             $order = $this->repo->createOrder($data);
             return response()->json([
                 'status' => true,
                 'order_id' => $order->id,
                 'order_number' => $order->order_number,
                 'data' => $order,
-                'message' => 'Order completed successfully'
-            ]);
+                'replayed' => $order->idempotentReplay,
+                'message' => $order->idempotentReplay ? 'This order was already placed' : 'Order completed successfully'
+            ])->header('Idempotent-Replayed', $order->idempotentReplay ? 'true' : 'false');
+        } catch (\App\Services\Orders\PriceChanged $e) {
+            return $e->response();
+        } catch (\App\Services\Orders\IdempotencyConflict $e) {
+            return $this->sendError($e->getMessage(), 409);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return $this->sendError($e->getMessage(), 422);
         } catch (\Exception $e) {
             return $this->sendError($e->getMessage(), 422);
         }
@@ -90,9 +100,15 @@ class OrderController extends Controller
             });
         }
 
+        // Order history of one table (Tables screen)
+        $table = $request->filled('table_id') ? \App\Models\RestaurantTable::withTrashed()->find($request->table_id) : null;
+        if ($table) {
+            $query->where('table_id', $table->id);
+        }
+
         $orders = $query->paginate(15)->appends($request->all());
 
-        return view("admin.orders.index", compact("orders"));
+        return view("admin.orders.index", compact("orders", "table"));
     }
 
     public function show($id)
@@ -221,40 +237,50 @@ class OrderController extends Controller
         ));
     }
 
-    public function checkPending()
+    public function checkPending(Request $request)
     {
         $count = \App\Models\Order::where('status', '!=', 'Completed')->where('status', '!=', 'Pending Payment')->where('source', 'Online')->count();
         $latest = \App\Models\Order::where('source', 'Online')->where('status', '!=', 'Pending Payment')->orderBy('id', 'desc')->first();
-        return response()->json([
+        $data = [
             'count' => $count,
             'latest_id' => $latest ? $latest->id : 0,
             'latest_order' => $latest ? $latest->order_number : null,
-            'latest_status' => $latest ? $latest->status : null
-        ]);
+            'latest_status' => $latest ? $latest->status : null,
+        ];
+
+        return \App\Realtime\Etag::json($request, json_encode($data), fn () => $data);
     }
 
     public function updateStatus(Request $request, $id)
     {
-        $order = \App\Models\Order::findOrFail($id);
-        if ($request->has('status')) {
-            $order->status = $request->status;
-            
-            // Only send status updates for Home Delivery
-            if ($order->order_type == 'Home Delivery') {
-                $this->repo->sendOrderStatusEmail($order);
-                $this->repo->sendOrderWhatsAppNotification($order);
+        // Row locked while it changes: a double click or two cashiers at once
+        // cannot send the invoice / status message twice.
+        [$order, $statusChanged, $becamePaid] = \Illuminate\Support\Facades\DB::transaction(function () use ($request, $id) {
+            $order = \App\Models\Order::whereKey($id)->lockForUpdate()->firstOrFail();
+            $statusChanged = $request->has('status') && $order->status !== $request->status;
+            $becamePaid = $request->has('payment_status') && $request->payment_status === 'Paid' && $order->payment_status !== 'Paid';
+
+            if ($request->has('status')) {
+                $order->status = $request->status;
             }
-        }
-        if ($request->has('payment_status')) {
-            $order->payment_status = $request->payment_status;
-            
-            // If admin marks as Paid, send the email
-            if ($order->payment_status == 'Paid') {
-                $this->repo->sendInvoiceEmail($order);
-                $this->repo->sendOrderWhatsAppNotification($order);
+            if ($request->has('payment_status')) {
+                $order->payment_status = $request->payment_status;
             }
+            $order->save();
+
+            return [$order, $statusChanged, $becamePaid];
+        });
+
+        // Only send status updates for Home Delivery, and only when the status really changed
+        if ($statusChanged && $order->order_type == 'Home Delivery') {
+            $this->repo->sendOrderStatusEmail($order);
+            $this->repo->sendOrderWhatsAppNotification($order);
         }
-        $order->save();
+        // Invoice only when it turns Paid (not again for an order that already was)
+        if ($becamePaid) {
+            $this->repo->sendInvoiceEmail($order);
+            $this->repo->sendOrderWhatsAppNotification($order);
+        }
         return back()->with('success', 'Order status updated successfully!');
     }
 

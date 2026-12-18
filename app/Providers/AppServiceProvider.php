@@ -13,7 +13,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // How new cafe databases are created: config('tenancy.database_provisioner')
+        $this->app->bind(\App\Tenancy\Provisioning\DatabaseProvisioner::class, function () {
+            return match (config('tenancy.database_provisioner')) {
+                'cpanel' => new \App\Tenancy\Provisioning\CpanelDatabaseProvisioner((array) config('tenancy.cpanel')),
+                'mysql', null, '' => new \App\Tenancy\Provisioning\MysqlDatabaseProvisioner(),
+                default => throw new \InvalidArgumentException('Unknown TENANCY_DB_PROVISIONER: '.config('tenancy.database_provisioner').' (use mysql or cpanel)'),
+            };
+        });
     }
 
     /**

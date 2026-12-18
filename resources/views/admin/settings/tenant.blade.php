@@ -39,7 +39,7 @@
                                 <i class="fas fa-upload me-1"></i> Upload New Logo
                             </label>
                             <input type="file" id="logo" name="logo" class="d-none" accept="image/*">
-                            <small class="text-muted d-block mt-2" style="font-size: 11px;">Recommended: 512x512px Square.
+                            <small class="text-muted d-block mt-2 fs-xs">Recommended: 512x512px Square.
                                 Max: 2MB (PNG/JPG)</small>
                         </div>
                         <div class="col-md-9">
@@ -109,7 +109,7 @@
                                 <input type="text" name="whatsapp_number" class="form-control bg-light border-0 rounded-end-3"
                                     value="{{ old('whatsapp_number', $tenant->whatsapp_number) }}" placeholder="e.g. 919876543210">
                             </div>
-                            <small class="text-muted d-block mt-1" style="font-size: 11px;">Include country code WITHOUT + (e.g., 91 for India).</small>
+                            <small class="text-muted d-block mt-1 fs-xs">Include country code WITHOUT + (e.g., 91 for India).</small>
                         </div>
                         <div class="col-md-6 mt-4">
                             <label class="form-label small fw-bold text-muted">UPI ID / VPA (For Payments)</label>
@@ -120,7 +120,7 @@
                                     value="{{ old('upi_id', $tenant->upi_id) }}" placeholder="e.g. yourname@ybl" readonly
                                     disabled>
                             </div>
-                            <small class="text-danger d-block mt-1" style="font-size: 11px;">UPI ID must be requested from
+                            <small class="text-danger d-block mt-1 fs-xs">UPI ID must be requested from
                                 super-admin.</small>
                         </div>
                     </div>
@@ -258,6 +258,9 @@
                                     @endforeach
                                 </div>
                                 <div class="small text-danger mt-2"><i class="fas fa-info-circle me-1"></i> Note: Section names are configured by the Super Admin. You can only adjust the table ranges.</div>
+                                @can('tables.manage')
+                                    <div class="small text-muted mt-2">Table names, seats, single tables and QR codes: <a href="{{ route('tables.manage') }}">Tables &amp; QR Codes</a>.</div>
+                                @endcan
                             </div>
                         </div>
                     </div>

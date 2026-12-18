@@ -58,7 +58,7 @@
 </div>
 
 <style>
-    .smaller { font-size: 0.75rem; }
+    .smaller { font-size: var(--fs-sm); }
 </style>
 @endsection
 

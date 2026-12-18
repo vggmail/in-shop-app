@@ -51,7 +51,21 @@ class CdsController extends Controller
     /**
      * AJAX: Poll for CDS updates.
      */
-    public function poll()
+    public function poll(\Illuminate\Http\Request $request)
+    {
+        // Cheap fingerprint first: when nothing on this screen changed the
+        // screen gets "304 Not Modified" and the orders are not loaded at all.
+        $version = \App\Realtime\Etag::versionOf(
+            Order::whereIn('status', self::CDS_STATUSES)
+                ->where('status', '!=', 'Pending Payment')
+                ->orderBy('id')
+                ->get(['id', 'status', 'payment_status', 'updated_at'])
+        );
+
+        return \App\Realtime\Etag::json($request, $version, fn () => $this->pollPayload());
+    }
+
+    private function pollPayload(): array
     {
         $orders = Order::with(['items.item', 'customer'])
             ->whereIn('status', self::CDS_STATUSES)
@@ -79,9 +93,9 @@ class CdsController extends Controller
             ];
         });
 
-        return response()->json([
+        return [
             'orders' => $formatted,
-            'ready_count' => $readyCount
-        ]);
+            'ready_count' => $readyCount,
+        ];
     }
 }

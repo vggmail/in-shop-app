@@ -147,17 +147,18 @@ class CustomerAuthController extends Controller
             $extras = [];
             foreach ($item->extras as $extra) {
                 $extras[] = [
-                    'id' => $extra->extra_id,
-                    'name' => $extra->extra->name ?? 'Extra',
+                    'id' => $extra->item_extra_id,
+                    'option_id' => $extra->modifier_option_id,
+                    'name' => $extra->display_name,
                     'price' => (float)$extra->price
                 ];
             }
 
             $cart[] = [
                 'item_id' => $item->item_id,
-                'variant_id' => $item->variant_id,
-                'name' => $item->item->name ?? 'Unknown',
-                'variant_name' => $item->variant->name ?? null,
+                'variant_id' => $item->item_variant_id,
+                'name' => $item->display_name,
+                'variant_name' => $item->display_variant,
                 'price' => (float)$item->price,
                 'qty' => $item->quantity,
                 'extras' => $extras
