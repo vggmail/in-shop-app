@@ -55,7 +55,7 @@
 </div>
 
 <style>
-    .bg-success-soft { background-color: #ecfdf5; }
-    .bg-warning-soft { background-color: #fffbeb; }
+    .bg-success-soft { background-color: var(--app-success-subtle); }
+    .bg-warning-soft { background-color: var(--app-warning-subtle); }
 </style>
 @endsection

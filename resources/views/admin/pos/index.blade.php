@@ -8,7 +8,7 @@
             border: none;
             border-radius: 12px;
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-            background: #fff;
+            background: var(--app-surface);
         }
 
         .item-card:hover {
@@ -17,24 +17,24 @@
         }
 
         .cart-item {
-            font-size: 0.95rem;
-            border-bottom: 1px dashed #eee !important;
+            font-size: var(--fs-lg);
+            border-bottom: 1px dashed var(--app-border) !important;
         }
 
         .nav-pills .nav-link {
             border-radius: 10px;
             font-weight: 600;
             padding: 10px 20px;
-            color: #64748b;
-            background: #fff;
+            color: var(--app-text-3);
+            background: var(--app-surface);
             margin-right: 8px;
-            border: 1px solid #e2e8f0;
+            border: 1px solid var(--app-border);
         }
 
         .nav-pills .nav-link.active {
-            background-color: #ff4757;
+            background-color: var(--app-primary);
             color: white;
-            border-color: #ff4757;
+            border-color: var(--app-primary);
             box-shadow: 0 4px 12px rgba(255, 71, 87, 0.2);
         }
 
@@ -77,6 +77,7 @@
                 </div>
             </div>
 
+            <x-food-filter :items="$items" class="mb-3" />
             <ul class="nav nav-pills mb-4 category-scroll flex-nowrap overflow-auto pb-2" id="pills-tab" role="tablist">
                 <li class="nav-item">
                     <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#cat-top" type="button"><i
@@ -94,7 +95,7 @@
                 <div class="tab-pane fade show active" id="cat-top" role="tabpanel">
                     <div class="row g-2 row-cols-xl-4 row-cols-lg-4 row-cols-md-3 row-cols-2">
                         @foreach($topItems as $i)
-                            <div class="col item-element" data-name="{{ strtolower($i->name) }}">
+                            <div class="col item-element" data-food="{{ $i->food_type }}" data-name="{{ strtolower($i->name) }}">
                                 <div class="card item-card text-center p-2 h-100 shadow-none border"
                                     onclick="openItemModal({{ $i->id }}, '{{ addslashes($i->name) }}', '{{ addslashes($i->description) }}', {{ $i->price }}, {{ json_encode($i->variants) }}, {{ json_encode($i->extras) }}, '{{ addslashes($i->default_size) }}')">
 
@@ -102,10 +103,10 @@
                                         <i class="fas fa-star fa-lg text-warning"></i>
                                     </div>
                                     <h6 class="mb-1 fw-bold text-dark"
-                                        style="font-size: 0.85rem; height: 2.2em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;">
-                                        {{ $i->name }}
+                                        style="font-size: var(--fs-base); height: 2.2em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;">
+                                        <span><x-food-mark :type="$i->food_type" /> {{ $i->name }}</span>
                                     </h6>
-                                    <div class="text-danger fw-bold" style="font-size: 0.8rem;">
+                                    <div class="text-danger fw-bold fs-md">
                                         &#8377;{{ number_format($i->price, 0) }}</div>
                                     <div class="progress mt-2" style="height: 3px;">
                                         <div class="progress-bar {{ $i->stock_quantity <= $i->low_stock_limit ? 'bg-danger' : 'bg-success' }}"
@@ -121,15 +122,16 @@
                     <div class="tab-pane fade" id="cat-{{ Str::slug($catName) }}" role="tabpanel">
                         <div class="row g-3">
                             @foreach($catItems as $i)
-                                <div class="col-xl-3 col-lg-4 col-md-6 col-6 item-element" data-name="{{ strtolower($i->name) }}">
-                                    <div class="card item-card text-center p-3 h-100 {{ $i->stock_quantity <= 0 ? 'opacity-50' : '' }}"
-                                        @if($i->stock_quantity > 0)
+                                <div class="col-xl-3 col-lg-4 col-md-6 col-6 item-element" data-food="{{ $i->food_type }}" data-name="{{ strtolower($i->name) }}">
+                                    <div class="card item-card text-center p-3 h-100 {{ $i->isReallyAvailable() ? '' : 'opacity-50' }}"
+                                        @if($i->isReallyAvailable())
                                             onclick="openItemModal({{ $i->id }}, '{{ addslashes($i->name) }}', '{{ addslashes($i->description) }}', {{ $i->price }}, {{ json_encode($i->variants) }}, {{ json_encode($i->extras) }}, '{{ addslashes($i->default_size) }}')"
                                         @endif>
                                         <div class="bg-light rounded-3 p-3 mb-3">
                                             <i class="fas fa-utensils fa-2x text-success"></i>
                                         </div>
-                                        <h6 class="mb-1 fw-bold text-dark">{{ $i->name }}</h6>
+                                        <h6 class="mb-1 fw-bold text-dark"><x-food-mark :type="$i->food_type" /> {{ $i->name }}</h6>
+                                        @unless($i->isReallyAvailable())<div class="small fw-bold text-danger">Sold out</div>@endunless
                                         <div class="text-danger fw-bold small">&#8377;{{ number_format($i->price, 2) }}</div>
                                     </div>
                                 </div>
@@ -167,27 +169,27 @@
                     </div>
                     <div id="delivery-addr-box" class="mt-2" style="display:none;">
                         <div id="pos-saved-addresses" class="mb-2 d-none">
-                            <label class="small fw-bold text-muted text-uppercase mb-1" style="font-size: 0.65rem;">Saved
+                            <label class="small fw-bold text-muted text-uppercase mb-1 fs-2xs">Saved
                                 Address</label>
                             <select id="pos_saved_address_list"
-                                class="form-select form-select-sm border-0 bg-white rounded-3 mb-1"
-                                style="font-size: 0.8rem;">
+                                class="form-select form-select-sm border-0 bg-white rounded-3 mb-1 fs-md"
+                               >
                                 <option value="">+ Add New Address</option>
                             </select>
                         </div>
                         <div id="pos-new-address-fields">
-                            <textarea id="street_address" class="form-control border-0 bg-white rounded-3 mb-1" rows="1"
-                                placeholder="Street Address / Building" style="font-size: 0.8rem;"></textarea>
+                            <textarea id="street_address" class="form-control border-0 bg-white rounded-3 mb-1 fs-md" rows="1"
+                                placeholder="Street Address / Building"></textarea>
                             <div class="row g-1 mb-1">
                                 <div class="col-6"><input type="text" id="city"
-                                        class="form-control form-control-sm border-0 bg-white rounded-3" placeholder="City"
-                                        style="font-size: 0.75rem;"></div>
+                                        class="form-control form-control-sm border-0 bg-white rounded-3 fs-sm" placeholder="City"
+                                       ></div>
                                 <div class="col-6"><input type="text" id="pincode"
-                                        class="form-control form-control-sm border-0 bg-white rounded-3" placeholder="Pin"
-                                        style="font-size: 0.75rem;"></div>
+                                        class="form-control form-control-sm border-0 bg-white rounded-3 fs-sm" placeholder="Pin"
+                                       ></div>
                             </div>
-                            <select id="state" class="form-select form-select-sm border-0 bg-white rounded-3 mb-1"
-                                style="font-size: 0.75rem;">
+                            <select id="state" class="form-select form-select-sm border-0 bg-white rounded-3 mb-1 fs-sm"
+                               >
                                 <option value="">Select State</option>
                                 <option value="Andhra Pradesh">Andhra Pradesh</option>
                                 <option value="Arunachal Pradesh">Arunachal Pradesh</option>
@@ -222,11 +224,11 @@
                         </div>
                         <div id="pos-save-addr-check" class="form-check mt-1 d-none">
                             <input class="form-check-input" type="checkbox" id="pos_save_address" value="1">
-                            <label class="form-check-label text-muted small fw-bold" for="pos_save_address"
-                                style="font-size: 0.75rem;">Save for later</label>
+                            <label class="form-check-label text-muted small fw-bold fs-sm" for="pos_save_address"
+                               >Save for later</label>
                             <input type="text" id="pos_address_label"
                                 class="form-control form-control-sm border-0 rounded-pill bg-white mt-1 d-none"
-                                style="font-size: 0.7rem; width: 120px;" placeholder="Label (Home/Work)">
+                                style="font-size: var(--fs-xs); width: 120px;" placeholder="Label (Home/Work)">
                         </div>
                     </div>
                 </div>
@@ -243,15 +245,15 @@
                 <div class="px-3 py-3 border-top bg-light-subtle">
                     <div class="row g-2 align-items-end">
                         <div class="col-4 position-relative">
-                            <label class="small fw-bold text-muted text-uppercase mb-1 d-block"
-                                style="font-size: 0.6rem;">Customer (Optional)</label>
+                            <label class="small fw-bold text-muted text-uppercase mb-1 d-block fs-2xs"
+                               >Customer (Optional)</label>
                             <div class="input-group shadow-sm border"
-                                style="border-radius: 50px; overflow: hidden; background: #fff; height: 40px;">
+                                style="border-radius: 50px; overflow: hidden; background: var(--app-surface); height: 40px;">
                                 <span
                                     class="input-group-text bg-transparent border-0 ps-2 h-100 d-flex align-items-center"><i
                                         class="fas fa-user small text-muted"></i></span>
-                                <input type="text" id="customer_phone" class="form-control border-0 shadow-none px-1 h-100"
-                                    placeholder="Phone..." autocomplete="off" style="font-size: 0.8rem;">
+                                <input type="text" id="customer_phone" class="form-control border-0 shadow-none px-1 h-100 fs-md"
+                                    placeholder="Phone..." autocomplete="off">
                                 <button class="btn btn-outline-secondary border-0 bg-transparent d-none px-2 h-100"
                                     type="button" id="clear_cust"><i class="fas fa-times small"></i></button>
                             </div>
@@ -261,26 +263,27 @@
                             <input type="hidden" id="selected_customer_id">
                         </div>
                         <div class="col-2" id="table-number-box">
-                            <label class="small fw-bold text-muted text-uppercase mb-1 d-block"
-                                style="font-size: 0.6rem;">Table</label>
+                            <label class="small fw-bold text-muted text-uppercase mb-1 d-block fs-2xs"
+                               >Table</label>
                             <div class="input-group shadow-sm border"
-                                style="border-radius: 50px; overflow: hidden; background: #fff; height: 40px;">
-                                <input type="text" id="table_number"
-                                    class="form-control border-0 shadow-none text-center h-100" placeholder="No"
-                                    style="font-size: 0.8rem;">
+                                style="border-radius: 50px; overflow: hidden; background: var(--app-surface); height: 40px;">
+                                @include('tables.names')
+                                <input type="text" id="table_number" list="tableNames" maxlength="30" autocomplete="off"
+                                    class="form-control border-0 shadow-none text-center h-100 fs-md" placeholder="No"
+                                   >
                             </div>
                         </div>
                         <div class="col-6">
-                            <label class="small fw-bold text-muted text-uppercase mb-1 d-block"
-                                style="font-size: 0.6rem;">Coupon Code</label>
+                            <label class="small fw-bold text-muted text-uppercase mb-1 d-block fs-2xs"
+                               >Coupon Code</label>
                             <div class="input-group shadow-sm border"
-                                style="border-radius: 50px; overflow: hidden; background: #fff; height: 40px;">
+                                style="border-radius: 50px; overflow: hidden; background: var(--app-surface); height: 40px;">
                                 <input type="text" id="coupon_code"
                                     class="form-control border-0 shadow-none px-3 h-100 text-uppercase" placeholder="COUPON"
-                                    style="font-weight: 600; font-size: 0.75rem; letter-spacing: 0.5px; border-radius: 0;">
+                                    style="font-weight: 600; font-size: var(--fs-sm); letter-spacing: 0.5px; border-radius: 0;">
                                 <button class="btn text-white border-0 px-2 fw-bold h-100" type="button"
                                     onclick="applyCoupon()"
-                                    style="background: #1e293b; font-size: 0.7rem; border-radius: 0;">APPLY</button>
+                                    style="background: #1e293b; font-size: var(--fs-xs); border-radius: 0;">APPLY</button>
                             </div>
                         </div>
                     </div>
@@ -303,7 +306,7 @@
                     <div class="row g-2">
                         <div class="col-6">
                             <select id="payment_method" class="form-select fw-bold shadow-sm"
-                                style="height: 40px; border-radius: 50px; font-size: 0.9rem; border-color: #e2e8f0; cursor: pointer; padding-left: 15px;">
+                                style="height: 40px; border-radius: 50px; font-size: var(--fs-lg); border-color: var(--app-border); cursor: pointer; padding-left: 15px;">
                                 <option value="Cash">💵 CASH</option>
                                 <option value="UPI">📱 UPI / QR</option>
                                 <option value="Card">💳 CARD</option>
@@ -311,7 +314,7 @@
                         </div>
                         <div class="col-6">
                             <button class="btn w-100 fw-bold shadow-sm text-white"
-                                style="height: 40px; border-radius: 50px; background-color: #ff4757; font-size: 1rem;"
+                                style="height: 40px; border-radius: 50px; background-color: var(--app-primary); font-size: var(--fs-xl);"
                                 onclick="processOrder(event)"><i class="fas fa-check-circle me-2"></i> Place Order</button>
                         </div>
                     </div>
@@ -340,6 +343,8 @@
                         <div id="m_variants_list" class="d-flex flex-column gap-2"></div>
                     </div>
 
+                    <div id="m_modifiers"></div>
+
                     <div id="extrasBox" class="mb-4 d-none">
                         <label class="small fw-bold mb-2 text-muted text-uppercase">Add Extras</label>
                         <div id="m_extras_list" class="row g-2"></div>
@@ -351,7 +356,7 @@
                             <button class="btn btn-dark rounded-circle d-flex align-items-center justify-content-center"
                                 style="width: 35px; height: 35px;" onclick="updatePosModalQty(-1)"><i
                                     class="fas fa-minus small"></i></button>
-                            <div class="flex-grow-1 text-center fw-bold fs-5" id="pos-m-qty" style="color: #2f3542;">1</div>
+                            <div class="flex-grow-1 text-center fw-bold fs-5" id="pos-m-qty" style="color: var(--app-text-1);">1</div>
                             <button class="btn btn-dark rounded-circle d-flex align-items-center justify-content-center"
                                 style="width: 35px; height: 35px;" onclick="updatePosModalQty(1)"><i
                                     class="fas fa-plus small"></i></button>
@@ -361,7 +366,7 @@
                 <div class="modal-footer justify-content-between bg-dark text-white border-0 p-3 pt-4">
                     <div class="ps-2">
                         <span class="small opacity-75 d-block text-uppercase"
-                            style="font-size: 0.7rem; letter-spacing: 0.5px;">Current Total</span>
+                            style="font-size: var(--fs-xs); letter-spacing: 0.5px;">Current Total</span>
                         <h4 class="fw-bold mb-0 text-success">&#8377;<span id="m_total_price">0.00</span></h4>
                     </div>
                     <button type="button" class="btn btn-primary px-3 py-2 rounded-pill fw-bold"
@@ -374,7 +379,9 @@
 @endsection
 
 @section("scripts")
+    <script src="{{ asset('js/modifiers.js') }}?v={{ @filemtime(public_path('js/modifiers.js')) }}"></script>
     <script>
+        window.itemModifiers = {{ Js::from($items->mapWithKeys(fn($x) => [$x->id => $x->modifierMenu()])->filter()) }};
         let cart = [];
         let posModalQty = 1;
         const itemStockMap = {!! json_encode($items->pluck('stock_quantity', 'id')->all()) !!};
@@ -401,6 +408,7 @@
         });
 
         let pos_discount_val = 0;
+        let pos_discount_percent = 0; // of the applied coupon; follows the cart
 
         // Search functionality
         $("#menuSearch").on("keyup", function () {
@@ -460,8 +468,10 @@
                 $("#extrasBox").removeClass("d-none");
             } else {
                 $("#extrasBox").addClass("d-none");
+                $("#m_extras_list").html("");
             }
 
+            AppModifiers.render('#m_modifiers', itemModifiers[id], { title: 'small fw-bold mb-2 text-muted text-uppercase', list: 'row g-2', option: 'col-6', label: 'btn btn-outline-success btn-sm w-100 text-start p-2 fw-medium' }, calcModalPrice);
             calcModalPrice();
             new bootstrap.Modal(document.getElementById("itemModal")).show();
         }
@@ -481,7 +491,7 @@
         function calcModalPrice() {
             let v_el = $(".m_variant_sel:checked");
             let base = v_el.length ? parseFloat(v_el.data("price")) : parseFloat($("#m_base_price").val());
-            let extTotal = 0;
+            let extTotal = AppModifiers.total();
             $(".m_extra_cb:checked").each(function () {
                 extTotal += parseFloat($(this).data("price"));
             });
@@ -489,6 +499,7 @@
         }
 
         function addConfiguredItem() {
+            if (!AppModifiers.valid()) return;
             let id = $("#m_item_id").val();
             let name = $("#m_item_name").val();
             let defaultSize = $("#m_default_size").val();
@@ -510,6 +521,9 @@
                 selExtras.push({ id: $(this).val(), price: $(this).data("price") });
                 extNames.push($(this).data("name"));
             });
+            const addOns = AppModifiers.selected();
+            selExtras = addOns.concat(selExtras);
+            extNames = addOns.map(o => $('<i>').text(o.name).html()).concat(extNames);
 
             cart.push({
                 cartId: Date.now(), id: id, name: displayName,
@@ -569,8 +583,8 @@
                         html += `<div class="p-2 border-bottom pointer cust-item" 
                             data-id="${c.id}" data-name="${c.name}" data-phone="${c.phone}" 
                             data-addresses='${JSON.stringify(c.addresses || [])}'>
-                            <div class="fw-bold" style="font-size: 0.8rem;">${c.name}</div>
-                            <div class="small text-muted" style="font-size: 0.7rem;">${c.phone}</div>
+                            <div class="fw-bold fs-md">${c.name}</div>
+                            <div class="small text-muted fs-xs">${c.phone}</div>
                         </div>`;
                     });
                 }
@@ -664,10 +678,9 @@
                     let cp = res.coupon;
                     if (subVal <= 0) return showToast('error', 'Empty Cart', 'Add items before applying coupon!');
 
-                    pos_discount_val = (subVal * (parseFloat(cp.discount_percentage) || 0)) / 100;
+                    pos_discount_percent = parseFloat(cp.discount_percentage) || 0;
                     pos_coupon_id = cp.id;
 
-                    $("#discount").text(pos_discount_val.toFixed(2));
                     renderCart();
                     showToast('success', 'Applied!', 'Discount of ' + cp.discount_percentage + '% applied.');
                 } else {
@@ -682,7 +695,8 @@
             localStorage.setItem('pos_cart', JSON.stringify(cart));
             if (cart.length === 0) {
                 $("#cartBody").html(`<div class="text-center py-5"><i class="fas fa-shopping-basket fa-4x text-light mb-3"></i><p class="text-muted">No items in the cart yet.</p></div>`);
-                $("#subTotal, #grandTotal").text("0.00");
+                $("#subTotal, #grandTotal, #discount").text("0.00");
+                pos_discount_val = 0;
                 return;
             }
 
@@ -711,6 +725,8 @@
             html += '</div>';
             $("#cartBody").html(html);
             $("#subTotal").text(sub.toFixed(2));
+            pos_discount_val = Math.round(sub * pos_discount_percent) / 100;
+            $("#discount").text(pos_discount_val.toFixed(2));
             $("#grandTotal").text((sub - pos_discount_val).toFixed(2));
         }
 
@@ -723,7 +739,7 @@
                 price: parseFloat(c.price || 0),
                 quantity: parseInt(c.qty || 1),
                 total: parseFloat(c.total || 0),
-                extras: (c.extras || []).map(ex => ({ id: String(ex.id), price: parseFloat(ex.price || 0) }))
+                extras: AppModifiers.payload(c.extras)
             }));
 
             let btn = $(e.target).closest('button');
@@ -755,12 +771,16 @@
                 url: "{{ route('pos.store') }}",
                 method: "POST",
                 data: orderData,
+                // Same key until this order succeeds: a double click or a retry returns
+                // the order already made instead of creating a second one.
+                headers: { 'Idempotency-Key': AppIdempotency.key('pos') },
                 success: function (res) {
                     if (res.status) {
-                        showToast('success', 'Order Placed!', 'Order #' + res.order_number + ' has been created.');
+                        AppIdempotency.reset('pos');
+                        showToast('success', res.replayed ? 'Already placed' : 'Order Placed!', 'Order #' + res.order_number + (res.replayed ? ' was already created.' : ' has been created.'));
                         cart = [];
                         localStorage.removeItem('pos_cart');
-                        pos_discount_val = 0;
+                        pos_discount_val = pos_discount_percent = 0;
                         pos_coupon_id = null;
                         $("#discount").text("0.00");
                         $("#coupon_code").val("");
@@ -775,6 +795,12 @@
                     }
                 },
                 error: function (xhr) {
+                    if (xhr.status === 409) AppIdempotency.reset('pos'); // key belonged to an earlier order
+                    // The menu changed while this screen was open: show the right prices
+                    if (xhr.responseJSON && xhr.responseJSON.code === 'price_changed') {
+                        xhr.responseJSON.data.lines.forEach((line, i) => { if (cart[i]) Object.assign(cart[i], line); });
+                        renderCart();
+                    }
                     let msg = 'Failed to place order';
                     if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
                     showAlert('error', 'Error', msg);

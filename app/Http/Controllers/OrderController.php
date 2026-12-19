@@ -6,6 +6,13 @@ use App\Repositories\ItemRepository;
 use App\Repositories\CustomerRepository;
 use App\Models\Payment;
 use App\Http\Requests\StoreOrderRequest;
+use App\Models\Order;
+use App\Services\Orders\InvalidStatusChange;
+use App\Services\Orders\OrderCancellation;
+use App\Services\Orders\OrderStatus;
+use App\Services\Orders\OrderWorkflow;
+use App\Services\Payments\OrderPaymentRecorder;
+use Illuminate\Validation\Rule;
 
 class OrderController extends Controller
 {
@@ -34,7 +41,7 @@ class OrderController extends Controller
             ->where('created_at', '>=', now()->subDays(90))
             ->whereNotNull('item_id')
             ->whereHas('item', function ($q) {
-                $q->where('stock_quantity', '>', 0);
+                $q->where('stock_quantity', '>', 0)->where('is_available', 1);
             })
             ->groupBy('item_id')
             ->orderByDesc('order_count')
@@ -47,14 +54,16 @@ class OrderController extends Controller
             })->values();
         } else {
             // Fallback: take last 16 in-stock items
-            $topItems = $items->where('stock_quantity', '>', 0)->sortByDesc('id')->take(16)->values();
+            $topItems = $items->where('stock_quantity', '>', 0)->where('is_available', 1)->sortByDesc('id')->take(16)->values();
         }
 
         $activeHappyHour = \App\Models\HappyHour::where('is_active', true)->get()->first(function($hh) {
             return $hh->isActiveNow();
         });
 
-        return view("admin.pos.index", compact("items", "customers", "topItems", "activeHappyHour"));
+        $tables = \App\Models\RestaurantTable::active()->ordered()->get(['name', 'section']);
+
+        return view("admin.pos.index", compact("items", "customers", "topItems", "activeHappyHour", "tables"));
     }
 
     public function store(StoreOrderRequest $request)
@@ -62,14 +71,22 @@ class OrderController extends Controller
         try {
             $data = $request->validated();
             $data['source'] = 'POS';
+            $data['idempotency_key'] = \App\Services\Orders\IdempotencyKey::from($request);
             $order = $this->repo->createOrder($data);
             return response()->json([
                 'status' => true,
                 'order_id' => $order->id,
                 'order_number' => $order->order_number,
                 'data' => $order,
-                'message' => 'Order completed successfully'
-            ]);
+                'replayed' => $order->idempotentReplay,
+                'message' => $order->idempotentReplay ? 'This order was already placed' : 'Order completed successfully'
+            ])->header('Idempotent-Replayed', $order->idempotentReplay ? 'true' : 'false');
+        } catch (\App\Services\Orders\PriceChanged $e) {
+            return $e->response();
+        } catch (\App\Services\Orders\IdempotencyConflict $e) {
+            return $this->sendError($e->getMessage(), 409);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return $this->sendError($e->getMessage(), 422);
         } catch (\Exception $e) {
             return $this->sendError($e->getMessage(), 422);
         }
@@ -90,15 +107,22 @@ class OrderController extends Controller
             });
         }
 
+        // Order history of one table (Tables screen)
+        $table = $request->filled('table_id') ? \App\Models\RestaurantTable::withTrashed()->find($request->table_id) : null;
+        if ($table) {
+            $query->where('table_id', $table->id);
+        }
+
         $orders = $query->paginate(15)->appends($request->all());
 
-        return view("admin.orders.index", compact("orders"));
+        return view("admin.orders.index", compact("orders", "table"));
     }
 
     public function show($id)
     {
         $order = $this->repo->find($id);
         $tenant = app()->bound('tenant') ? app('tenant') : \App\Models\Tenant::first();
+        $order->load('events');
         return view("admin.orders.show", compact("order", "tenant"));
     }
 
@@ -221,154 +245,77 @@ class OrderController extends Controller
         ));
     }
 
-    public function checkPending()
+    public function checkPending(Request $request)
     {
-        $count = \App\Models\Order::where('status', '!=', 'Completed')->where('status', '!=', 'Pending Payment')->where('source', 'Online')->count();
+        $count = Order::openOnline()->count();
         $latest = \App\Models\Order::where('source', 'Online')->where('status', '!=', 'Pending Payment')->orderBy('id', 'desc')->first();
-        return response()->json([
+        $data = [
             'count' => $count,
             'latest_id' => $latest ? $latest->id : 0,
             'latest_order' => $latest ? $latest->order_number : null,
-            'latest_status' => $latest ? $latest->status : null
-        ]);
+            'latest_status' => $latest ? $latest->status : null,
+        ];
+
+        return \App\Realtime\Etag::json($request, json_encode($data), fn () => $data);
     }
 
-    public function updateStatus(Request $request, $id)
+    public function updateStatus(Request $request, $id, OrderWorkflow $workflow, OrderPaymentRecorder $payments)
     {
-        $order = \App\Models\Order::findOrFail($id);
-        if ($request->has('status')) {
-            $order->status = $request->status;
-            
-            // Only send status updates for Home Delivery
-            if ($order->order_type == 'Home Delivery') {
+        $data = $request->validate([
+            'status' => ['sometimes', Rule::in(OrderStatus::FLOW)], // cancelling has its own button (refund, stock)
+            'payment_status' => 'sometimes|in:Pending,Paid,Refunded',
+        ]);
+        abort_if(isset($data['payment_status']) && ! $request->user()->can('payments.collect'), 403);
+
+        $order = Order::findOrFail($id);
+
+        if (isset($data['status'])) {
+            try {
+                // false: a double click or another screen was first, so no second message goes out
+                $changed = $workflow->move($order, $data['status']);
+            } catch (InvalidStatusChange $e) {
+                return back()->with('error', $e->getMessage());
+            }
+            if ($changed && $order->order_type == 'Home Delivery') {
                 $this->repo->sendOrderStatusEmail($order);
                 $this->repo->sendOrderWhatsAppNotification($order);
             }
         }
-        if ($request->has('payment_status')) {
-            $order->payment_status = $request->payment_status;
-            
-            // If admin marks as Paid, send the email
-            if ($order->payment_status == 'Paid') {
-                $this->repo->sendInvoiceEmail($order);
-                $this->repo->sendOrderWhatsAppNotification($order);
-            }
+
+        if (($data['payment_status'] ?? null) === 'Paid') {
+            // Also updates the payments list, and sends the invoice only once
+            $payments->markPaid($order, ['method' => $order->payment_method, 'amount' => $order->grand_total]);
+        } elseif (isset($data['payment_status'])) {
+            $payments->correct($order, $data['payment_status']);
         }
-        $order->save();
-        return back()->with('success', 'Order status updated successfully!');
+
+        return back()->with('success', isset($data['status']) ? "Order {$order->order_number}: {$order->status_label}" : 'Payment status updated.');
     }
 
-    public function cancelOrder(Request $request, $id)
+    public function cancelOrder(Request $request, $id, OrderCancellation $cancellation)
     {
-        $order = \App\Models\Order::with('payments')->findOrFail($id);
+        $data = $request->validate(['reason' => 'nullable|string|max:200', 'return_stock' => 'nullable|boolean']);
+        $order = Order::findOrFail($id);
 
-        // Prevent cancelling already-cancelled/completed orders
-        if (in_array($order->status, ['Cancelled', 'Completed'])) {
-            return back()->with('error', 'This order cannot be cancelled (status: ' . $order->status . ').');
+        try {
+            $result = $cancellation->cancel($order, $data['reason'] ?? null, isset($data['return_stock']) ? (bool) $data['return_stock'] : null);
+        } catch (InvalidStatusChange $e) {
+            return back()->with('error', $e->getMessage());
+        }
+        if (! $result['changed']) {
+            return back()->with('error', 'This order is already cancelled.');
         }
 
-        $order->status = 'Cancelled';
-        $order->save();
-
-        $refundResult = null;
-
-        // Auto-refund only for online PayU payments that were successfully paid
-        $payment = $order->payments()->where('method', 'PayU')->where('status', 'Paid')->first();
-
-        if ($payment && $payment->transaction_id) {
-            $refundResult = $this->initiatePayURefund($order, $payment);
+        if ($refund = $result['refund']) {
+            return $refund['status']
+                ? back()->with('success', 'Order cancelled and refund of ₹' . number_format($refund['amount'], 2) . ' initiated successfully. Refund ID: ' . $refund['refund_id'])
+                : back()->with('warning', 'Order cancelled, but the refund could not be processed automatically. Please refund manually via PayU dashboard.');
         }
 
-        if ($refundResult && isset($refundResult['status']) && $refundResult['status'] === true) {
-            return back()->with('success', 'Order cancelled and refund of ₹' . number_format($payment->amount, 2) . ' initiated successfully. Refund ID: ' . ($refundResult['refund_id'] ?? 'N/A'));
-        }
-
-        if ($payment && $payment->transaction_id && !$refundResult) {
-            return back()->with('warning', 'Order cancelled, but the refund could not be processed automatically. Please refund manually via PayU dashboard.');
+        if ($order->payment_status === 'Paid') {
+            return back()->with('warning', 'Order cancelled. ₹' . number_format($order->grand_total, 2) . ' was already paid (' . $order->payment_method . '): please give it back to the customer.');
         }
 
         return back()->with('success', 'Order has been cancelled successfully.');
-    }
-
-    /**
-     * Initiate a PayU refund for a paid online order.
-     */
-    private function initiatePayURefund(\App\Models\Order $order, \App\Models\Payment $payment): array
-    {
-        $tenant = app()->bound('tenant') ? app('tenant') : \App\Models\Tenant::first();
-        $gateway = \App\Models\PaymentGateway::where('tenant_id', $tenant->id)
-            ->where('gateway_name', 'PayU')
-            ->first();
-
-        $key  = $gateway->settings['key']  ?? config('services.payu.key');
-        $salt = $gateway->settings['salt'] ?? config('services.payu.salt');
-        $mode = $gateway->settings['mode'] ?? 'test';
-
-        $baseUrl = $mode === 'live'
-            ? 'https://info.payu.in/merchant/postservice.php?form=2'
-            : 'https://test.payu.in/merchant/postservice.php?form=2';
-
-        $mihpayid     = $payment->transaction_id;
-        $refundAmount = number_format($payment->amount, 2, '.', '');
-        $tokenId      = uniqid('refund_', true);
-
-        // PayU refund hash: key|command|var1|salt
-        $command    = 'cancel_refund_transaction';
-        $hashString = $key . '|' . $command . '|' . $mihpayid . '|' . $salt;
-        $hash       = strtolower(hash('sha512', $hashString));
-
-        $postData = [
-            'key'     => $key,
-            'command' => $command,
-            'var1'    => $mihpayid,        // PayU transaction ID
-            'var2'    => $tokenId,         // Unique refund token
-            'var3'    => $refundAmount,    // Refund amount
-            'hash'    => $hash,
-        ];
-
-        try {
-            $ch = curl_init($baseUrl);
-            curl_setopt($ch, CURLOPT_POST, true);
-            curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($postData));
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-            $response = curl_exec($ch);
-            $curlError = curl_error($ch);
-            curl_close($ch);
-
-            \Illuminate\Support\Facades\Log::info("PayU Refund Request for Order #{$order->order_number}", $postData);
-            \Illuminate\Support\Facades\Log::info("PayU Refund Response for Order #{$order->order_number}: " . $response);
-
-            if ($curlError) {
-                \Illuminate\Support\Facades\Log::error("PayU Refund cURL Error: " . $curlError);
-                return ['status' => false, 'message' => 'cURL error: ' . $curlError];
-            }
-
-            $result = json_decode($response, true);
-
-            // PayU returns status 1 for queued/success
-            if (isset($result['status']) && $result['status'] == 1) {
-                $payment->update([
-                    'status'        => 'Refunded',
-                    'refund_id'     => $result['request_id'] ?? $tokenId,
-                    'refund_status' => 'Initiated',
-                    'refund_amount' => $payment->amount,
-                ]);
-                return ['status' => true, 'refund_id' => $result['request_id'] ?? $tokenId, 'raw' => $result];
-            }
-
-            // Refund queued or needs manual review
-            $payment->update([
-                'refund_status' => 'Failed',
-                'refund_id'     => $tokenId,
-            ]);
-
-            return ['status' => false, 'message' => $result['msg'] ?? 'Refund failed.', 'raw' => $result];
-
-        } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error("PayU Refund Exception: " . $e->getMessage());
-            return ['status' => false, 'message' => $e->getMessage()];
-        }
     }
 }

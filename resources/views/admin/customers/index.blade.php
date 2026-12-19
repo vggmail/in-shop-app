@@ -10,9 +10,9 @@
     <div class="d-flex flex-grow-1 align-items-center justify-content-center gap-2 w-100">
         <div class="input-group rounded-pill overflow-hidden shadow-sm border bg-white" style="max-width: 300px;">
             <span class="input-group-text border-0 bg-transparent ps-3"><i class="fas fa-search text-muted"></i></span>
-            <input type="text" id="customerSearch" class="form-control border-0 px-1" style="font-size: 14px; box-shadow: none;" placeholder="Search customers..." onkeyup="filterCustomers(this.value)">
+            <input type="text" id="customerSearch" class="form-control border-0 px-1" style="font-size: var(--fs-base); box-shadow: none;" placeholder="Search customers..." onkeyup="filterCustomers(this.value)">
         </div>
-        <div class="btn-group shadow-sm border rounded-pill overflow-hidden bg-white p-1" style="background: #f8fafc; height: 42px;">
+        <div class="btn-group shadow-sm border rounded-pill overflow-hidden bg-white p-1" style="background: var(--app-bg); height: 42px;">
             <button class="btn btn-sm btn-light border-0 px-3 active-view" id="btnList" onclick="setViewMode('list')"><i class="fas fa-list"></i></button>
             <button class="btn btn-sm btn-light border-0 px-3" id="btnGrid" onclick="setViewMode('grid')"><i class="fas fa-th-large"></i></button>
         </div>
@@ -47,11 +47,11 @@
                 </div>
                 
                 <div class="d-flex flex-wrap gap-2 mt-2">
-                    <a href="{{ route('orders.index', ['customer_search' => $c->phone]) }}" class="btn btn-xs btn-outline-primary flex-fill rounded-pill py-1 d-flex align-items-center justify-content-center" style="font-size: 11px;"><i class="fas fa-history small me-1"></i> Order History</a>
+                    <a href="{{ route('orders.index', ['customer_search' => $c->phone]) }}" class="btn btn-xs btn-outline-primary flex-fill rounded-pill py-1 d-flex align-items-center justify-content-center" style="font-size: var(--fs-xs);"><i class="fas fa-history small me-1"></i> Order History</a>
                     
                     <form action="{{ route('customers.reset-pin', $c->id) }}" method="POST" class="flex-fill">
                         @csrf
-                        <button type="button" class="btn btn-xs btn-outline-warning w-100 rounded-pill py-1 fw-bold" style="font-size: 11px;" 
+                        <button type="button" class="btn btn-xs btn-outline-warning w-100 rounded-pill py-1 fw-bold fs-xs" 
                                 onclick="confirmAction('Reset PIN', 'This will clear the customer\'s PIN. They will be asked to set a new one next time they log in. Proceed?', () => this.closest('form').submit())">
                             <i class="fas fa-key small me-1"></i> Reset PIN
                         </button>
@@ -59,7 +59,7 @@
 
                     <form action="{{ route('customers.destroy', $c->id) }}" method="POST" class="flex-fill">
                         @csrf @method("DELETE")
-                        <button type="button" class="btn btn-xs btn-outline-danger w-100 rounded-pill py-1" style="font-size: 11px;"
+                        <button type="button" class="btn btn-xs btn-outline-danger w-100 rounded-pill py-1 fs-xs"
                                 onclick="confirmAction('Delete Customer', 'Are you sure you want to remove this customer?', () => this.closest('form').submit())">
                             <i class="fas fa-trash small"></i> Delete
                         </button>
@@ -75,7 +75,7 @@
     <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead class="bg-light text-muted small text-uppercase" style="font-size: 11px;">
+                <thead class="bg-light text-muted small text-uppercase fs-xs">
                     <tr>
                         <th class="ps-4 py-3">Customer</th>
                         <th class="py-3 text-center">Orders</th>

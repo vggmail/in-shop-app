@@ -2,110 +2,132 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Tenant;
+use App\Services\Tables\FloorPlanTables;
+use App\Tenancy\TenantManager;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
 
+/**
+ * Migrates the central database and then every tenant database.
+ *
+ * Replaces the old public /run-migrate URL. Safe for CI/deploy pipelines:
+ * never prompts, keeps going when one tenant fails, and exits non-zero if
+ * anything failed so the deploy can stop.
+ */
 class MigrateTenants extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'tenants:migrate {--seed : Seed the database after migrating}';
+    protected $signature = 'tenants:migrate
+        {--tenant=* : Only migrate these tenant subdomains}
+        {--skip-central : Do not migrate the central database}
+        {--seed : Seed the tenant databases after migrating}';
 
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Run migrations for all tenant databases';
+    protected $description = 'Run migrations for the central database and all tenant databases';
 
-    /**
-     * Execute the console command.
-     */
-    public function handle()
+    /** Hosts that are not real tenants. */
+    private const RESERVED = ['localhost', '127', 'www'];
+
+    public function handle(TenantManager $tenants): int
     {
-        // 0. Ensure the main/central database is up-to-date first
-        $this->info("Migrating Main/Central database (mysql)...");
-        try {
-            \Illuminate\Support\Facades\Artisan::call('migrate', [
-                '--database' => 'mysql',
-                '--force'    => true
-            ]);
-            $this->line(\Illuminate\Support\Facades\Artisan::output());
-        } catch (\Exception $e) {
-            $this->error("Failed to migrate central database: " . $e->getMessage());
-            if (!$this->confirm('Main migration failed. Do you want to continue with tenant migrations anyway?')) {
-                return;
-            }
-        }
+        $failed = [];
 
-        $tenants = \App\Models\Tenant::where('is_active', 1)->get();
-
-        if ($tenants->isEmpty()) {
-            $this->warn('No active tenants found.');
-            return;
-        }
-
-        $prefix = config('database.tenant_prefix', '');
-
-        foreach ($tenants as $tenant) {
-            // Skip localhost and bare IPs
-            if (in_array($tenant->subdomain, ['localhost', '127', 'www'])) {
-                continue;
-            }
-
-            $dbName = $prefix . $tenant->subdomain;
-            $this->info("==========================================");
-            $this->info("Migrating Database for Tenant: {$tenant->name} ({$dbName})");
-            $this->info("==========================================");
-
-            // 1. Ensure the database actually exists before migrating
+        if (! $this->option('skip-central')) {
+            $this->info('Migrating central database (mysql)...');
             try {
-                \Illuminate\Support\Facades\DB::connection('mysql')->statement("CREATE DATABASE IF NOT EXISTS `{$dbName}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-                $this->info("✓ Database connection established: {$dbName}");
-            } catch (\Exception $e) {
-                $this->error("Failed to create database for {$tenant->name}: " . $e->getMessage());
-                continue;
-            }
+                Artisan::call('migrate', ['--database' => 'mysql', '--force' => true]);
+                $this->line(Artisan::output());
 
-            // 2. Set the 'tenant' connection dynamically
-            \Illuminate\Support\Facades\Config::set('database.connections.tenant.database', $dbName);
-            \Illuminate\Support\Facades\DB::purge('tenant');
-            \Illuminate\Support\Facades\DB::reconnect('tenant');
-
-            // 3. Prepare artisan migration options
-            $options = [
-                '--database' => 'tenant',
-                '--force'    => true, // skip confirmation in production
-            ];
-
-            if ($this->option('seed')) {
-                $options['--seed'] = true;
-            }
-
-            $command = 'migrate';
-
-            try {
-                \Illuminate\Support\Facades\Artisan::call($command, $options);
-                $this->line(\Illuminate\Support\Facades\Artisan::output());
-                $this->info("✓ Successfully migrated: {$dbName}");
-                
-                // 4. Automatically seed if the database is missing crucial base identity
-                if (\Illuminate\Support\Facades\DB::connection('tenant')->table('tenants')->count() === 0) {
-                    \Illuminate\Support\Facades\Artisan::call('db:seed', [
-                        '--database' => 'tenant',
-                        '--force' => true
-                    ]);
-                    $this->info("✓ Automatically seeded Tenant identity & base data.\n");
-                } else {
-                    $this->info("\n"); // Just a newline for formatting
+                // The central database can be a cafe itself (local "localhost" tenant)
+                $central = Tenant::on('mysql')->where('subdomain', 'localhost')->first();
+                if ($central) {
+                    $this->createTables($tenants, $central);
                 }
-            } catch (\Exception $e) {
-                $this->error("Migration failed for {$dbName}: " . $e->getMessage() . "\n");
+            } catch (\Throwable $e) {
+                $this->error('Central migration failed: '.$e->getMessage());
+
+                // Tenant schemas may depend on central changes: stop here.
+                return self::FAILURE;
             }
         }
 
-        $this->info("All active tenant databases have been migrated!");
+        // Inactive tenants are migrated too, so re-activating one never
+        // leaves it on an old schema. Soft-deleted tenants are skipped.
+        $query = Tenant::on('mysql')->whereNotIn('subdomain', self::RESERVED);
+        if ($only = $this->option('tenant')) {
+            $query->whereIn('subdomain', $only);
+        }
+        $list = $query->orderBy('id')->get();
+
+        if ($list->isEmpty()) {
+            $this->warn('No tenants found.');
+
+            return self::SUCCESS;
+        }
+
+        foreach ($list as $tenant) {
+            $dbName = $tenants->databaseNameFor($tenant);
+            $this->info("==> {$tenant->name} ({$dbName})");
+
+            try {
+                // Local/VPS: make sure the database exists. On cPanel the app user
+                // usually cannot create databases; that is handled by provisioning.
+                try {
+                    DB::connection('mysql')->statement(
+                        "CREATE DATABASE IF NOT EXISTS `{$dbName}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+                    );
+                } catch (\Throwable $e) {
+                    // Ignore: migrate below fails clearly if the DB really is missing.
+                }
+
+                Config::set('database.connections.tenant.database', $dbName);
+                DB::purge('tenant');
+                // Migrations may change roles/permissions: clear this tenant's cache key.
+                $tenants->scopePermissionCache($dbName);
+
+                $options = ['--database' => 'tenant', '--force' => true];
+                if ($this->option('seed')) {
+                    $options['--seed'] = true;
+                }
+
+                Artisan::call('migrate', $options);
+                $this->line(Artisan::output());
+
+                // Seed base data (roles etc.) if this database was never seeded.
+                if (DB::connection('tenant')->table('tenants')->count() === 0) {
+                    Artisan::call('db:seed', ['--database' => 'tenant', '--force' => true]);
+                    $this->info('    seeded base data');
+                }
+
+                $this->createTables($tenants, $tenant);
+
+                $this->info("    OK: {$dbName}");
+            } catch (\Throwable $e) {
+                $failed[] = $tenant->subdomain;
+                $this->error("    FAILED: {$dbName}: ".$e->getMessage());
+            }
+        }
+
+        DB::purge('tenant');
+
+        if ($failed) {
+            $this->error(count($failed).' tenant(s) failed: '.implode(', ', $failed));
+
+            return self::FAILURE;
+        }
+
+        $this->info("All {$list->count()} tenant database(s) migrated.");
+
+        return self::SUCCESS;
+    }
+
+    /** Cafes from before step 2.4: make real tables of their floor plans, once. */
+    private function createTables(TenantManager $tenants, Tenant $tenant): void
+    {
+        $created = $tenants->run($tenant, fn () => app(FloorPlanTables::class)->createFirst($tenant));
+        if ($created) {
+            $this->info("    created {$created} tables from the floor plans");
+        }
     }
 }

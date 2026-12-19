@@ -2,86 +2,81 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Order;
+use App\Realtime\Etag;
+use App\Services\Orders\InvalidStatusChange;
+use App\Services\Orders\OrderStatus;
+use App\Services\Orders\OrderWorkflow;
+use App\Services\Payments\OrderPaymentRecorder;
+use Illuminate\Http\Request;
 
+/** Counter: what is coming, what can be handed over, what still has to be paid. */
 class CdsController extends Controller
 {
-    // Statuses that should appear on the CDS
-    // We show Preparing (so cashier knows what's coming) and Ready (priority for handover)
-    private const CDS_STATUSES = ['Preparing', 'Ready'];
-
     public function index()
     {
-        $orders = Order::with(['items.item', 'customer'])
-            ->whereIn('status', self::CDS_STATUSES)
-            ->where('status', '!=', 'Pending Payment')
-            ->orderByRaw("FIELD(status, 'Ready', 'Preparing') ASC")
-            ->orderBy('created_at', 'asc')
+        // Ready first: somebody is waiting for it
+        $orders = Order::with('customer')->withSum('items as items_count', 'quantity')
+            ->whereIn('status', OrderStatus::OPEN)
+            ->orderByRaw("CASE status WHEN 'Ready' THEN 0 WHEN 'Served' THEN 2 ELSE 1 END")
+            ->orderBy('created_at')->orderBy('id')
             ->get();
 
         return view('admin.cds.index', compact('orders'));
     }
 
     /**
-     * AJAX: Update status or payment from CDS board.
+     * AJAX: accept a new order, hand it over, or close it.
      */
-    public function updateStatus(Request $request, $id)
+    public function handover(Request $request, $id, OrderWorkflow $workflow)
     {
+        $data = $request->validate(['status' => 'nullable|in:Accepted,Served,Completed']);
         $order = Order::findOrFail($id);
 
-        if ($request->has('payment_status')) {
-            $order->payment_status = $request->payment_status;
+        try {
+            $workflow->move($order, $data['status'] ?? OrderStatus::SERVED);
+        } catch (InvalidStatusChange $e) {
+            return response()->json(['success' => false, 'status' => $e->from, 'message' => $e->getMessage()], 409);
         }
 
-        if ($request->has('status')) {
-            $order->status = $request->status;
-        }
+        return $this->state($order);
+    }
 
-        $order->save();
+    /**
+     * AJAX: the customer paid at the counter.
+     */
+    public function markPaid($id, OrderPaymentRecorder $payments)
+    {
+        $order = Order::findOrFail($id);
+        $payments->markPaid($order, ['method' => $order->payment_method, 'amount' => $order->grand_total]);
 
-        return response()->json([
-            'success' => true, 
-            'status' => $order->status,
-            'payment_status' => $order->payment_status,
-            'payment_method' => $order->payment_method
-        ]);
+        return $this->state($order->fresh());
     }
 
     /**
      * AJAX: Poll for CDS updates.
      */
-    public function poll()
+    public function poll(Request $request)
     {
-        $orders = Order::with(['items.item', 'customer'])
-            ->whereIn('status', self::CDS_STATUSES)
-            ->where('status', '!=', 'Pending Payment')
-            ->orderByRaw("FIELD(status, 'Ready', 'Preparing') ASC")
-            ->orderBy('created_at', 'asc')
-            ->get();
+        // Cheap fingerprint first: when nothing on this screen changed the
+        // screen gets "304 Not Modified" and the orders are not loaded at all.
+        $version = Etag::versionOf(
+            Order::whereIn('status', OrderStatus::OPEN)->orderBy('id')->get(['id', 'status', 'payment_status', 'updated_at'])
+        );
 
-        $readyCount = $orders->where('status', 'Ready')->count();
+        return Etag::json($request, $version, function () {
+            $orders = Order::whereIn('status', OrderStatus::OPEN)->orderBy('id')->get(['id', 'status', 'payment_status']);
 
-        $formatted = $orders->map(function (Order $o) {
             return [
-                'id'            => $o->id,
-                'order_number'  => $o->order_number,
-                'token_number'  => $o->token_number,
-                'order_type'    => $o->order_type,
-                'table_number'  => $o->table_number,
-                'status'        => $o->status,
-                'payment_status'=> $o->payment_status,
-                'payment_method'=> $o->payment_method,
-                'grand_total'   => $o->grand_total,
-                'customer'      => $o->customer?->name ?? 'Guest',
-                'created_at_ts' => $o->created_at->timestamp,
-                'items_count'   => $o->items->sum('quantity')
+                'orders' => $orders->map->only(['id', 'status', 'payment_status']),
+                'preparing_count' => $orders->where('status', OrderStatus::PREPARING)->count(),
+                'ready_count' => $orders->where('status', OrderStatus::READY)->count(),
             ];
         });
+    }
 
-        return response()->json([
-            'orders' => $formatted,
-            'ready_count' => $readyCount
-        ]);
+    private function state(Order $order)
+    {
+        return response()->json(['success' => true, 'status' => $order->status, 'payment_status' => $order->payment_status, 'payment_method' => $order->payment_method]);
     }
 }

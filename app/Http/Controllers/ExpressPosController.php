@@ -9,15 +9,10 @@ use App\Models\Customer;
 
 class ExpressPosController extends Controller
 {
-    public function index()
+    public function index(\App\Repositories\ItemRepository $itemRepository)
     {
-        $categories = Category::with(['items' => function($q) {
-            $q->where('stock_quantity', '>', 0)
-              ->with(['variants', 'extras'])
-              ->orderBy('id', 'desc');
-        }])->orderBy('name', 'asc')->get();
-
-        $items = Item::where('stock_quantity', '>', 0)->with(['variants', 'extras', 'category'])->get();
+        $categories = Category::ordered()->get();
+        $items = $itemRepository->getAll()->where('is_available', 1)->where('stock_quantity', '>', 0)->values();
         $topItems = $items->sortByDesc('id')->take(16)->values();
 
         $customers = Customer::orderBy('name', 'asc')->get();
@@ -28,6 +23,8 @@ class ExpressPosController extends Controller
 
         $tenant = app()->bound('tenant') ? app('tenant') : \App\Models\Tenant::first();
 
-        return view('admin.pos.express', compact('categories', 'customers', 'tenant', 'items', 'topItems', 'activeHappyHour'));
+        $tables = \App\Models\RestaurantTable::active()->ordered()->get(['name', 'section']);
+
+        return view('admin.pos.express', compact('tables', 'categories', 'customers', 'tenant', 'items', 'topItems', 'activeHappyHour'));
     }
 }

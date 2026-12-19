@@ -128,7 +128,7 @@
                                 <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
                                     <div>
                                         <div class="fw-bold text-dark small">Control which menu items this store admin can access</div>
-                                        <div class="text-muted" style="font-size: 11px;">System Settings is always visible. Uncheck to hide from the store's sidebar.</div>
+                                        <div class="text-muted fs-xs">System Settings is always visible. Uncheck to hide from the store's sidebar.</div>
                                     </div>
                                     <div class="d-flex gap-2">
                                         <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3" onclick="toggleAllMenus(true)">
@@ -159,7 +159,7 @@
                                                 </div>
                                                 <div>
                                                     <div class="fw-bold small text-dark">{{ $menu['label'] }}</div>
-                                                    <div class="text-muted" style="font-size: 10px;">{{ $menu['desc'] }}</div>
+                                                    <div class="text-muted fs-2xs">{{ $menu['desc'] }}</div>
                                                 </div>
                                             </div>
                                         </label>

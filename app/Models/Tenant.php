@@ -26,6 +26,30 @@ class Tenant extends Model
         'enabled_menus' => 'array',
     ];
 
+    /** @return string[] what a customer can choose in the online menu */
+    public function orderTypes(): array
+    {
+        $types = array_keys(array_filter([
+            'Dine-in' => $this->dine_in_enabled,
+            'Takeaway' => $this->takeaway_enabled,
+            'Home Delivery' => $this->home_delivery_enabled,
+        ]));
+
+        return $types ?: ['Takeaway']; // nothing switched on: the checkout shows no choice and sends this
+    }
+
+    /** @return string[] only methods that can really be paid with */
+    public function onlineMenuPaymentMethods(bool $payuActive): array
+    {
+        $methods = array_keys(array_filter([
+            'Cash' => $this->cash_enabled,
+            'UPI' => $this->online_enabled && ($payuActive || $this->upi_id),
+            'PayU' => $this->online_enabled && $payuActive,
+        ]));
+
+        return $methods ?: ['Cash'];
+    }
+
     /**
      * Check if a sidebar menu key is enabled for this tenant's store admin.
      *

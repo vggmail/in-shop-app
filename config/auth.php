@@ -13,6 +13,13 @@ return [
     |
     */
 
+    /*
+    | Public staff self-registration (/register). Off by default: anyone could
+    | otherwise create an account on any cafe and enter the control panel.
+    | Staff are created by the store admin; new stores use the central signup.
+    */
+    'public_registration' => env('PUBLIC_REGISTRATION', false),
+
     'defaults' => [
         'guard' => 'web',
         'passwords' => 'users',

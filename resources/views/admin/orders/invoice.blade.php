@@ -140,15 +140,15 @@
                     @foreach($order->items as $item)
                         <tr>
                             <td style="padding-bottom: 3px;">
-                                <span class="fw-bold">{{ strtoupper($item->item ? $item->item->name : "ITEM") }}
-                                    {{ ($item->item && $item->item->default_size && !$item->variant) ? '- ' . strtoupper($item->item->default_size) : '' }}</span>
-                                @if($item->variant)
-                                    <br><small>[{{ substr($item->variant->name ?? 'Default', 0, 8) }}]</small>
+                                <span class="fw-bold">{{ strtoupper($item->display_name) }}
+                                    {{ $item->display_size ? '- ' . strtoupper($item->display_size) : '' }}</span>
+                                @if($item->display_variant)
+                                    <br><small>[{{ mb_substr($item->display_variant, 0, 8) }}]</small>
                                 @endif
                                 @if($item->extras->count() > 0)
                                     <div style="font-size: 9px; margin-top: 1px;">
                                         @foreach($item->extras as $e)
-                                            +{{ substr($e->extra->name ?? 'Extra', 0, 10) }}
+                                            +{{ mb_substr($e->display_name, 0, 10) }}
                                         @endforeach
                                     </div>
                                 @endif

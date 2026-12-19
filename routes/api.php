@@ -18,7 +18,8 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
 });
 
-Route::get('/clear-cache', function () {
+// Locked to a platform Super Admin (was public). Prefer `php artisan optimize:clear` over SSH.
+Route::middleware(['auth:sanctum', 'super.admin'])->get('/clear-cache', function () {
     \Illuminate\Support\Facades\Artisan::call('optimize:clear');
     return 'All cache cleared successfully! You can now use the application.';
 });

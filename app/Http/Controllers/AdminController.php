@@ -7,6 +7,16 @@ use Illuminate\Support\Facades\DB;
 
 class AdminController extends Controller {
     public function dashboard(Request $request) {
+        // The Super Admin host has no cafe dashboard: go straight to tenant management.
+        if (app()->bound('tenancy.context') && app('tenancy.context') === \App\Tenancy\HostResolver::ADMIN) {
+            return redirect()->route('super-admin.tenants.index');
+        }
+
+        // Roles without dashboard access (e.g. Kitchen) land on their own first page.
+        if (! $request->user()->can('dashboard.view')) {
+            return redirect()->route(\App\Authorization\Permissions::landingRouteFor($request->user()));
+        }
+
         $tab = $request->query('tab', 'analytics');
 
         if ($tab === 'analytics') {

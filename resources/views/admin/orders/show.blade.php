@@ -42,10 +42,12 @@
                         class="fas fa-print"></i> Print Receipt</a>
 
                 @if(!in_array($order->status, ['Cancelled', 'Completed']))
+                    @can('orders.cancel')
                     <button type="button" class="btn btn-danger"
                             data-bs-toggle="modal" data-bs-target="#cancelOrderModal">
                         <i class="fas fa-times-circle"></i> Cancel Order
                     </button>
+                    @endcan
                 @else
                     <span class="badge bg-{{ $order->status === 'Cancelled' ? 'danger' : 'success' }} py-2 px-3 fs-6">
                         <i class="fas fa-{{ $order->status === 'Cancelled' ? 'ban' : 'check-circle' }}"></i>
@@ -76,29 +78,19 @@
                     </div>
                 @endif
                 <p class="mb-0"><strong>Status:</strong>
-                <form action="{{ route('orders.updateStatus', $order->id) }}" method="POST"
-                    class="d-inline-flex align-items-center mt-2">
-                    @csrf
-                    <select name="status" class="form-select form-select-sm me-2 bg-info text-dark fw-bold"
-                        onchange="this.form.submit()">
-                        <option value="Preparing" {{ $order->status == 'Preparing' ? 'selected' : '' }}>Preparing</option>
-                        <option value="Ready" {{ $order->status == 'Ready' ? 'selected' : '' }}>Ready</option>
-                        <option value="Completed" {{ $order->status == 'Completed' ? 'selected' : '' }}>Completed</option>
-                        <option value="Cancelled" {{ $order->status == 'Cancelled' ? 'selected' : '' }}>Cancelled</option>
-                    </select>
-                </form>
+                <div class="d-inline-block mt-2">@include('admin.orders.partials.status')</div>
                 </p>
             </div>
             <div class="col-md-4 border-end ps-4">
                 <h5 class="fw-bold mb-3 text-secondary">Payment Info</h5>
                 <p class="mb-1"><strong>Time:</strong> <i class="far fa-clock"></i>
-                    {{ $order->created_at->format('Y-m-d H:i A') }}</p>
+                    {{ $order->created_at->format('Y-m-d h:i A') }}</p>
                 <p class="mb-1"><strong>Method:</strong> {{ $order->payment_method }}</p>
                 <p class="mb-0"><strong>Status:</strong>
                 <form action="{{ route('orders.updateStatus', $order->id) }}" method="POST"
                     class="d-inline-flex align-items-center mt-2">
                     @csrf
-                    <select name="payment_status"
+                    <select name="payment_status" @disabled(! auth()->user()->can('payments.collect'))
                         class="form-select form-select-sm {{ $order->payment_status == 'Paid' ? 'bg-success' : ($order->payment_status == 'Refunded' ? 'bg-warning' : 'bg-danger') }} text-white fw-bold"
                         onchange="this.form.submit()">
                         <option value="Paid" {{ $order->payment_status == 'Paid' ? 'selected' : '' }}>Paid</option>
@@ -122,7 +114,7 @@
             <div class="col-md-4 ps-4">
                 <h5 class="fw-bold mb-3 text-secondary">Order Note</h5>
                 <div class="p-2 border rounded bg-white text-danger fw-bold fst-italic shadow-sm" style="min-height: 60px;">
-                    {{ $order->note ? "ðŸ”Š " . $order->note : "No special instructions" }}
+                    {{ $order->note ?: "No special instructions" }}
                 </div>
             </div>
         </div>
@@ -140,17 +132,17 @@
                 @foreach($order->items as $item)
                     <tr>
                         <td class="align-middle">
-                            <span class="fw-bold fs-6">{{ $item->item ? $item->item->name : 'No Item' }}
-                                {{ ($item->item && $item->item->default_size && !$item->variant) ? '- ' . $item->item->default_size : '' }}</span>
-                            @if($item->variant)
-                                <span class="badge bg-secondary ms-2">{{ $item->variant->name ?? 'Default' }}</span>
+                            <span class="fw-bold fs-6">{{ $item->display_name }}
+                                {{ $item->display_size ? '- ' . $item->display_size : '' }}</span>
+                            @if($item->display_variant)
+                                <span class="badge bg-secondary ms-2">{{ $item->display_variant }}</span>
                             @endif
 
                             @if($item->extras->count() > 0)
                                 <div class="mt-1 small text-muted">
-                                    <i class="fas fa-plus text-success" style="font-size: 10px;"></i>
+                                    <i class="fas fa-plus text-success fs-2xs"></i>
                                     @foreach($item->extras as $e)
-                                        {{ $e->extra->name ?? 'Extra' }}
+                                        {{ $e->display_name }}
                                         (+₹{{ number_format($e->price, 2) }}){{ !$loop->last ? ', ' : '' }}
                                     @endforeach
                                 </div>
@@ -182,45 +174,9 @@
         </table>
     </div>
 
-{{-- Cancel Order Confirmation Modal --}}
-<div class="modal fade" id="cancelOrderModal" tabindex="-1" aria-labelledby="cancelOrderModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title" id="cancelOrderModalLabel">
-                    <i class="fas fa-exclamation-triangle me-2"></i>Cancel Order #{{ $order->order_number }}
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <p class="mb-2">Are you sure you want to <strong>cancel</strong> this order?</p>
-                @php
-                    $onlinePayment = $order->payments()->where('method','PayU')->where('status','Paid')->first();
-                @endphp
-                @if($onlinePayment)
-                    <div class="alert alert-info border-0 shadow-sm mb-0">
-                        <i class="fas fa-info-circle me-1"></i>
-                        This order was paid online via <strong>PayU</strong> (₹{{ number_format($onlinePayment->amount, 2) }}).
-                        A <strong>refund will be automatically initiated</strong> to the customer's original payment method.
-                    </div>
-                @else
-                    <div class="alert alert-warning border-0 shadow-sm mb-0">
-                        <i class="fas fa-info-circle me-1"></i>
-                        This order has no online payment. Only the order status will be updated to <strong>Cancelled</strong>.
-                    </div>
-                @endif
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Keep Order</button>
-                <form action="{{ route('orders.cancelOrder', $order->id) }}" method="POST" class="d-inline">
-                    @csrf
-                    <button type="submit" class="btn btn-danger">
-                        <i class="fas fa-ban me-1"></i>
-                        {{ $onlinePayment ?? false ? 'Cancel & Refund' : 'Cancel Order' }}
-                    </button>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
+@include('admin.orders.partials.history')
+
+@if(!in_array($order->status, ['Cancelled', 'Completed']) && auth()->user()->can('orders.cancel'))
+    @include('admin.orders.partials.cancel-modal', ['id' => 'cancelOrderModal'])
+@endif
 @endsection

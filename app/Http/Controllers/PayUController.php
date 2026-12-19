@@ -12,6 +12,9 @@ use App\Models\PaymentGateway;
 use App\Models\Tenant;
 
 use App\Repositories\OrderRepository;
+use App\Services\Orders\OrderAccess;
+use App\Services\Orders\OrderStatus;
+use App\Services\Orders\OrderWorkflow;
 
 class PayUController extends Controller
 {
@@ -54,7 +57,14 @@ class PayUController extends Controller
     {
         Log::info("PayU: Initiating payment for Order #$order_number");
 
-        $order = Order::with('customer')->where('order_number', $order_number)->firstOrFail();
+        // The payment form contains the customer's name, e-mail and phone
+        $order = app(OrderAccess::class)->find($order_number);
+        if (! $order) {
+            return CustomerOrderController::unavailable();
+        }
+        if ($order->payment_status === 'Paid' || $order->status === OrderStatus::CANCELLED) {
+            return redirect()->route('home.orderSuccess', $order->order_number); // nothing to pay
+        }
 
         $settings = $this->getSettings();
         $key = $settings['key'];
@@ -72,7 +82,7 @@ class PayUController extends Controller
         if (strlen($firstname) < 2)
             $firstname = "Customer";
 
-        $email = trim($order->customer->email ?? ($order->customer->phone . '@shop.com'));
+        $email = trim($order->customer->email ?? (($order->customer->phone ?? '') . '@shop.com'));
         if (!filter_var($email, FILTER_VALIDATE_EMAIL))
             $email = 'customer@shop.com';
 
@@ -190,26 +200,22 @@ class PayUController extends Controller
                 return redirect()->route('home')->with('error', 'Order not found.');
             }
 
-            $order->payment_status = 'Paid';
-            $order->status = 'Preparing';
-            $order->save();
+            if (! \App\Services\Payments\OrderPaymentRecorder::amountMatches($order, $amount)) {
+                Log::error("PayU: amount mismatch for Order #$orderNumber. Paid: $amount, order total: " . $order->grand_total);
+                PaymentAttempt::where('txnid', $txnid)->update(['status' => 'Amount Mismatch', 'response_data' => $data]);
 
-            Payment::updateOrCreate(
-                ['order_id' => $order->id],
-                [
-                    'method' => 'PayU',
-                    'amount' => $amount,
-                    'date' => date('Y-m-d'),
-                    'status' => 'Paid',
-                    'transaction_id' => $data['mihpayid'] ?? $txnid
-                ]
-            );
+                return redirect()->route('home')->with('error', 'Payment amount did not match the order. Please contact the store.');
+            }
 
-            Log::info("PayU: Order #$orderNumber marked as Paid. Transaction ID: " . ($data['mihpayid'] ?? $txnid));
-            
-            // Send Invoice Email
-            $this->orderRepo->sendInvoiceEmail($order);
-            $this->orderRepo->sendOrderWhatsAppNotification($order);
+            // Marks it paid once: a refreshed success page or the webhook arriving
+            // first does not reset the order or send the invoice again.
+            $recorded = app(\App\Services\Payments\OrderPaymentRecorder::class)->markPaid($order, [
+                'method' => 'PayU',
+                'amount' => $amount,
+                'transaction_id' => $data['mihpayid'] ?? $txnid,
+            ]);
+
+            Log::info("PayU: Order #$orderNumber " . ($recorded ? "marked as Paid" : "was already Paid") . ". Transaction ID: " . ($data['mihpayid'] ?? $txnid));
             
             // Log Attempt as Success
             PaymentAttempt::where('txnid', $txnid)->update([
@@ -218,6 +224,9 @@ class PayUController extends Controller
                 'received_hash' => $data['hash'] ?? null,
                 'response_data' => $data
             ]);
+
+            // Coming back from PayU the browser starts a new session: this one paid the order
+            app(OrderAccess::class)->remember($order);
 
             return redirect()->route('home.orderSuccess', $order->order_number)->with('success', 'Payment Successful!');
         }
@@ -275,21 +284,18 @@ class PayUController extends Controller
             $orderNumber = explode('T', (string) $txnid)[0];
             $order = Order::where('order_number', $orderNumber)->first();
 
-            if ($order && $order->payment_status !== 'Paid') {
-                $order->payment_status = 'Paid';
-                $order->status = 'Preparing';
-                $order->save();
+            if ($order && ! \App\Services\Payments\OrderPaymentRecorder::amountMatches($order, $amount)) {
+                Log::error("PayU S2S: amount mismatch for Order #$orderNumber. Paid: $amount, order total: " . $order->grand_total);
+                PaymentAttempt::where('txnid', $txnid)->update(['status' => 'Amount Mismatch (S2S)', 'response_data' => $data]);
 
-                Payment::updateOrCreate(
-                    ['order_id' => $order->id],
-                    [
-                        'method' => 'PayU',
-                        'amount' => $amount,
-                        'date' => date('Y-m-d'),
-                        'status' => 'Paid',
-                        'transaction_id' => $data['mihpayid'] ?? $txnid
-                    ]
-                );
+                return response('OK', 200);
+            }
+
+            if ($order && app(\App\Services\Payments\OrderPaymentRecorder::class)->markPaid($order, [
+                'method' => 'PayU',
+                'amount' => $amount,
+                'transaction_id' => $data['mihpayid'] ?? $txnid,
+            ], notify: false)) {
                 
                 PaymentAttempt::where('txnid', $txnid)->update([
                     'status' => 'Success (S2S)',
@@ -299,8 +305,8 @@ class PayUController extends Controller
                 ]);
                 
                 Log::info("PayU S2S: Order #$orderNumber marked as Paid via Webhook.");
-                
-                // Send Invoice Email
+
+                // Send Invoice Email (only the call that recorded the payment gets here)
                 $this->orderRepo->sendInvoiceEmail($order);
                 $this->orderRepo->sendOrderWhatsAppNotification($order);
             }
@@ -309,6 +315,21 @@ class PayUController extends Controller
 
         Log::warning("PayU S2S: Hash Mismatch or Failed Status for Txn: $txnid");
         return response('Hash Mismatch', 400);
+    }
+
+    private function isSignedByPayU(array $data): bool
+    {
+        $settings = $this->getSettings();
+        $parts = [$settings['salt'], $data['status'] ?? ''];
+        for ($i = 10; $i >= 1; $i--) {
+            $parts[] = $data['udf'.$i] ?? '';
+        }
+        foreach (['email', 'firstname', 'productinfo', 'amount', 'txnid', 'key'] as $field) {
+            $parts[] = $data[$field] ?? '';
+        }
+
+        return is_string($data['hash'] ?? null) && $settings['salt']
+            && hash_equals(hash('sha512', implode('|', array_map(fn ($v) => is_scalar($v) ? (string) $v : '', $parts))), strtolower($data['hash']));
     }
 
     public function failure(Request $request)
@@ -322,9 +343,13 @@ class PayUController extends Controller
         if ($txnid) {
             $orderNumber = explode('T', $txnid)[0];
             $order = Order::where('order_number', $orderNumber)->first();
-            if ($order && $order->status === 'Pending Payment') {
-                $order->status = 'Payment Failed';
-                $order->save();
+            // Only PayU itself may fail an order: anyone can open this address with an order number
+            $signed = $order && $this->isSignedByPayU($data);
+            if ($signed) {
+                app(OrderAccess::class)->remember($order); // for "Retry payment"
+            }
+            if ($signed && $order->status === OrderStatus::PENDING_PAYMENT) {
+                rescue(fn () => app(OrderWorkflow::class)->move($order, OrderStatus::PAYMENT_FAILED, 'PayU: payment failed', actor: 'System'));
             }
             Log::info("PayU: Payment failed for Order #$orderNumber. TxnID: $txnid");
         }

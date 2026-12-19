@@ -7,20 +7,22 @@
     <title>@yield('page_title', 'Kitchen Display') — {{ (app()->bound('tenant') ? app('tenant')->name : null) ?? 'Restaurant' }}</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    {{-- Same theme as the admin panel (follows the choice made there) --}}
+    @include('partials.theme-head')
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
     <style>
         * { box-sizing: border-box; }
         html, body { height: 100%; margin: 0; padding: 0; }
         body {
-            background: #f8fafc;
+            background: var(--app-bg);
             font-family: 'Inter', sans-serif;
-            color: #334155;
+            color: var(--app-text-2);
             -webkit-font-smoothing: antialiased;
             overflow-x: hidden;
         }
         .kds-topbar {
-            background: #fff;
-            border-bottom: 1px solid #e2e8f0;
+            background: var(--app-surface);
+            border-bottom: 1px solid var(--app-border);
             padding: 10px 24px;
             display: flex;
             align-items: center;
@@ -29,28 +31,28 @@
             top: 0;
             z-index: 100;
         }
-        .kds-topbar .brand { font-size: 1.1rem; font-weight: 800; color: #1e293b; letter-spacing: -0.03em; }
-        .kds-topbar .kds-clock { font-size: 1.25rem; font-weight: 700; color: #1e293b; font-variant-numeric: tabular-nums; }
+        .kds-topbar .brand { font-size: var(--fs-2xl); font-weight: 800; color: var(--app-text-1); letter-spacing: -0.03em; }
+        .kds-topbar .kds-clock { font-size: var(--fs-3xl); font-weight: 700; color: var(--app-text-1); font-variant-numeric: tabular-nums; }
         .kds-topbar .stats-pill {
-            background: #f1f5f9;
-            border: 1px solid #e2e8f0;
+            background: var(--app-surface-2);
+            border: 1px solid var(--app-border);
             border-radius: 999px;
             padding: 6px 16px;
-            font-size: 0.78rem;
+            font-size: var(--fs-sm);
             font-weight: 600;
             display: flex;
             align-items: center;
             gap: 14px;
-            color: #64748b;
+            color: var(--app-text-3);
         }
-        .kds-topbar .stats-pill span { color: #1e293b; }
+        .kds-topbar .stats-pill span { color: var(--app-text-1); }
         .btn-exit {
-            background: #f1f5f9;
-            color: #64748b;
-            border: 1px solid #e2e8f0;
+            background: var(--app-surface-2);
+            color: var(--app-text-3);
+            border: 1px solid var(--app-border);
             border-radius: 8px;
             padding: 6px 14px;
-            font-size: 0.8rem;
+            font-size: var(--fs-md);
             font-weight: 600;
             text-decoration: none;
             transition: all 0.2s;
@@ -64,9 +66,9 @@
             align-items: start;
         }
         .kds-card {
-            background: #fff;
+            background: var(--app-surface);
             border-radius: 16px;
-            border: 1px solid #e2e8f0;
+            border: 1px solid var(--app-border);
             overflow: hidden;
             box-shadow: 0 4px 12px rgba(0,0,0,0.03);
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -80,37 +82,38 @@
             display: flex;
             align-items: flex-start;
             justify-content: space-between;
-            border-bottom: 1px solid #f1f5f9;
+            border-bottom: 1px solid var(--app-border);
         }
-        .order-number { font-size: 1rem; font-weight: 800; color: #1e293b; }
+        .order-number { font-size: var(--fs-xl); font-weight: 800; color: var(--app-text-1); }
         .token-badge { 
-            background: #fef3c7; 
-            color: #92400e; 
-            padding: 4px 10px; 
-            border-radius: 6px; 
-            border: 1px solid #fde68a;
-            font-size: 1.1rem;
+            background: var(--app-warning-muted);
+            color: var(--app-warning-text);
+            padding: 4px 10px;
+            border-radius: 6px;
+            border: 1px solid color-mix(in srgb, var(--app-warning) 35%, transparent);
+            font-size: var(--fs-2xl);
             display: inline-block;
             box-shadow: 0 2px 4px rgba(0,0,0,0.05);
         }
         .token-badge.token-na {
-            background: #fee2e2;
-            color: #b91c1c;
-            border-color: #fecaca;
+            background: var(--app-danger-muted);
+            color: var(--app-danger-text);
+            border-color: color-mix(in srgb, var(--app-danger) 30%, transparent);
         }
         .order-type-badge {
-            font-size: 0.65rem;
+            font-size: var(--fs-2xs);
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.06em;
+            white-space: nowrap;
             padding: 3px 9px;
             border-radius: 999px;
         }
-        .badge-dinein   { background: #e0e7ff; color: #4338ca; }
-        .badge-takeaway { background: #dcfce7; color: #15803d; }
-        .badge-delivery { background: #fee2e2; color: #b91c1c; }
-        .badge-online   { background: #ecfeff; color: #0891b2; }
-        .wait-timer { font-size: 0.72rem; font-weight: 600; margin-top: 4px; display: flex; align-items: center; gap: 5px; }
+        .badge-dinein   { background: var(--app-secondary-subtle); color: var(--app-secondary-text); }
+        .badge-takeaway { background: var(--app-success-muted); color: var(--app-success-text); }
+        .badge-delivery { background: var(--app-danger-muted); color: var(--app-danger-text); }
+        .badge-online   { background: var(--app-info-muted); color: var(--app-info-text); }
+        .wait-timer { font-size: var(--fs-xs); font-weight: 600; margin-top: 4px; display: flex; align-items: center; gap: 5px; }
         .timer-ok     { color: #22c55e; }
         .timer-warn   { color: #f59e0b; }
         .timer-urgent { color: #ef4444; animation: pulse-red 1.2s ease-in-out infinite; }
@@ -121,38 +124,38 @@
             align-items: flex-start;
             gap: 10px;
             padding: 8px 0;
-            border-bottom: 1px solid #f1f5f9;
+            border-bottom: 1px solid var(--app-border);
         }
         .kds-item:last-child { border-bottom: none; }
         .item-qty {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
+            background: var(--app-bg);
+            border: 1px solid var(--app-border);
             border-radius: 8px;
             width: 32px;
             height: 32px;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 0.85rem;
+            font-size: var(--fs-base);
             font-weight: 800;
-            color: #1e293b;
+            color: var(--app-text-1);
             flex-shrink: 0;
         }
-        .item-name    { font-size: 0.88rem; font-weight: 700; color: #1e293b; line-height: 1.3; }
-        .item-variant { font-size: 0.72rem; color: #94a3b8; margin-top: 2px; }
-        .item-extras  { font-size: 0.7rem;  color: #f59e0b; margin-top: 3px; }
+        .item-name    { font-size: var(--fs-base); font-weight: 700; color: var(--app-text-1); line-height: 1.3; }
+        .item-variant { font-size: var(--fs-xs); color: var(--app-text-4); margin-top: 2px; }
+        .item-extras  { font-size: var(--fs-xs);  color: #f59e0b; margin-top: 3px; }
         .kds-note {
             margin: 0 12px 12px;
             background: #451a03;
             border: 1px solid #78350f;
             border-radius: 8px;
             padding: 8px 12px;
-            font-size: 0.75rem;
+            font-size: var(--fs-sm);
             color: #fbbf24;
         }
         .kds-card-footer {
             padding: 10px 16px;
-            border-top: 1px solid #f1f5f9;
+            border-top: 1px solid var(--app-border);
             display: flex;
             gap: 8px;
         }
@@ -163,7 +166,7 @@
             border: none;
             border-radius: 10px;
             padding: 10px;
-            font-size: 0.85rem;
+            font-size: var(--fs-base);
             font-weight: 700;
             cursor: pointer;
             transition: all 0.2s;
@@ -175,12 +178,12 @@
         .btn-kds-ready:hover { transform: scale(1.02); box-shadow: 0 4px 16px rgba(34,197,94,0.3); }
         .btn-kds-ready:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
         .btn-kds-done {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            color: #64748b;
+            background: var(--app-bg);
+            border: 1px solid var(--app-border);
+            color: var(--app-text-3);
             border-radius: 10px;
             padding: 10px 12px;
-            font-size: 0.8rem;
+            font-size: var(--fs-md);
             font-weight: 600;
             cursor: pointer;
             transition: all 0.2s;
@@ -192,11 +195,11 @@
             align-items: center;
             justify-content: center;
             height: calc(100vh - 120px);
-            color: #475569;
+            color: var(--app-text-2);
             text-align: center;
         }
         .kds-empty .empty-icon { font-size: 5rem; margin-bottom: 20px; opacity: 0.3; }
-        .kds-empty h3 { font-size: 1.5rem; color: #64748b; margin-bottom: 8px; }
+        .kds-empty h3 { font-size: var(--fs-5xl); color: var(--app-text-3); margin-bottom: 8px; }
         @keyframes slideIn {
             from { opacity: 0; transform: scale(0.85) translateY(20px); }
             to   { opacity: 1; transform: scale(1) translateY(0); }
@@ -204,18 +207,18 @@
         .kds-card.new-order { animation: slideIn 0.4s ease-out; }
         .kds-filters { display: flex; gap: 8px; padding: 14px 20px 0; flex-wrap: wrap; }
         .kds-filter-btn {
-            background: #fff;
-            border: 1px solid #e2e8f0;
-            color: #64748b;
+            background: var(--app-surface);
+            border: 1px solid var(--app-border);
+            color: var(--app-text-3);
             border-radius: 999px;
             padding: 5px 16px;
-            font-size: 0.78rem;
+            font-size: var(--fs-sm);
             font-weight: 600;
             cursor: pointer;
             transition: all 0.2s;
             box-shadow: 0 2px 4px rgba(0,0,0,0.02);
         }
-        .kds-filter-btn.active, .kds-filter-btn:hover { background: #ff4757; border-color: #ff4757; color: #fff; }
+        .kds-filter-btn.active, .kds-filter-btn:hover { background: var(--app-primary); border-color: var(--app-primary); color: #fff; }
     </style>
     @yield('styles')
 </head>
@@ -237,6 +240,7 @@
     @yield('content')
 
     <script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>
+    @include('partials.realtime-scripts')
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         function updateClock() {
@@ -248,5 +252,6 @@
         updateClock();
     </script>
     @yield('scripts')
+@include('partials.theme-script')
 </body>
 </html>

@@ -42,15 +42,15 @@ class SuperAdminController extends Controller
 
         $request->validate([
             'name' => 'required|string|max:255',
-            'subdomain' => 'required|alpha_dash|unique:mysql.tenants,subdomain',
+            'subdomain' => ['required', 'regex:/^[A-Za-z0-9]{3,30}$/', 'unique:mysql.tenants,subdomain', $this->notReservedSubdomain()],
             'email' => 'required|email|max:255',
             'password' => 'required|string|min:8|confirmed',
             'expires_at' => 'nullable|date'
+        ], [
+            'subdomain.regex' => 'Subdomain: 3-30 letters or numbers only (it becomes the web address and the database name).',
         ]);
 
         $subdomain = strtolower($request->subdomain);
-        $prefix = config('database.tenant_prefix', '');
-        $dbName = $prefix . $subdomain;
 
         $floorPlans = null;
         if ($request->has('floor_plans')) {
@@ -64,72 +64,28 @@ class SuperAdminController extends Controller
             }
         }
 
-        // 1. Create entry in central DB
-        $tenant = Tenant::on('mysql')->create([
-            'name' => $request->name,
-            'subdomain' => $subdomain,
-            'is_active' => true,
-            'disable_home_page' => $request->has('disable_home_page'),
-            'expires_at' => $request->expires_at,
-            'floor_plans' => $floorPlans,
-        ]);
-
-        // 2. Create physical database
+        // Tenant record, database (MySQL or cPanel API), schema, roles and owner login
         try {
-            DB::statement("CREATE DATABASE IF NOT EXISTS `$dbName` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-        } catch (\Exception $e) {
-            $tenant->forceDelete(); // Rollback entry if DB creation fails
-            return back()->withInput()->withErrors(['subdomain' => 'Failed to create database: ' . $e->getMessage()]);
-        }
-
-        // 3. Configure connection dynamically and run migrations
-        try {
-            // Backup old connection name
-            $oldConnection = DB::getDefaultConnection();
-            
-            Config::set('database.connections.tenant.database', $dbName);
-            DB::purge('tenant');
-            DB::reconnect('tenant');
-
-            // Run migrations on the new database
-            Artisan::call('migrate', [
-                '--database' => 'tenant',
-                '--force' => true
-            ]);
-
-            // Seed roles and initial data
-            Artisan::call('db:seed', [
-                '--database' => 'tenant',
-                '--force' => true
-            ]);
-
-            // 4. Create the tenant admin user in the new database
-            $adminRole = Role::on('tenant')->where('name', 'Admin')->first();
-            if (!$adminRole) {
-                // Fallback if seeder didn't handle roles for some reason
-                $adminRole = Role::on('tenant')->create(['name' => 'Admin']);
-            }
-
-            User::on('tenant')->create([
+            $tenant = app(\App\Tenancy\TenantProvisioner::class)->provision([
+                'name' => $request->name,
+                'subdomain' => $subdomain,
+                'is_active' => true,
+                'disable_home_page' => $request->has('disable_home_page'),
+                'expires_at' => $request->expires_at,
+                'floor_plans' => $floorPlans,
+            ], [
                 'name' => 'Admin - ' . $request->name,
                 'email' => $request->email,
-                'password' => Hash::make($request->password),
-                'role_id' => $adminRole->id,
-            ]);
+                'password' => $request->password,
+            ])->tenant;
+        } catch (\App\Tenancy\Provisioning\ProvisioningException $e) {
+            return back()->withInput()->withErrors(['general' => 'Could not create the cafe: ' . $e->getMessage()]);
+        }
 
-            // 5. Send Welcome Email if requested
+        try {
+            // Send Welcome Email if requested
             if ($request->has('send_details')) {
-                // Determine Host for login URL (use APP_URL as base)
-                $appUrl = config('app.url'); // e.g. http://localhost
-                $parsedUrl = parse_url($appUrl);
-                $host = $parsedUrl['host'] ?? 'localhost';
-                if (strpos($host, 'retail.') === 0) {
-                    $host = substr($host, 7);
-                }
-                $scheme = $parsedUrl['scheme'] ?? 'http';
-                $port = isset($parsedUrl['port']) ? ':' . $parsedUrl['port'] : '';
-                
-                $loginUrl = "{$scheme}://{$subdomain}.{$host}{$port}/login";
+                $loginUrl = app(\App\Tenancy\TenantManager::class)->urlFor($subdomain, '/login');
                 
                 try {
                     Mail::to($request->email)->send(new TenantWelcomeMail($tenant, $request->email, $request->password, $loginUrl));
@@ -163,7 +119,7 @@ class SuperAdminController extends Controller
 
         $request->validate([
             'name' => 'required|string|max:255',
-            'subdomain' => 'required|alpha_dash|unique:mysql.tenants,subdomain,' . $id,
+            'subdomain' => ['required', 'alpha_dash', 'unique:mysql.tenants,subdomain,' . $id, $this->notReservedSubdomain($tenant->subdomain)],
             'expires_at' => 'nullable|date'
         ]);
 
@@ -190,7 +146,17 @@ class SuperAdminController extends Controller
             $data['floor_plans'] = null;
         }
         
+        $oldFloorPlans = $tenant->floor_plans;
         $tenant->update($data);
+
+        // The tables themselves are in the cafe's own database
+        try {
+            app(\App\Tenancy\TenantManager::class)->run($tenant, fn () => app(\App\Services\Tables\FloorPlanTables::class)->apply($oldFloorPlans, $tenant->floor_plans));
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error("Floor plan of '{$tenant->subdomain}' saved, but its tables were not updated: ".$e->getMessage());
+
+            return redirect()->route('super-admin.tenants.index')->with('error', "Tenant saved, but its tables could not be updated. Please check the cafe's database.");
+        }
 
         return redirect()->route('super-admin.tenants.index')->with('success', "Tenant updated successfully.");
     }
@@ -227,5 +193,22 @@ class SuperAdminController extends Controller
         $tenant->restore();
 
         return redirect()->route('super-admin.tenants.index', ['tab' => 'archived'])->with('success', "Tenant '{$tenant->subdomain}' has been restored.");
+    }
+
+    /**
+     * Validation rule: the subdomain is not reserved for the platform
+     * (admin, posapp, www, mail ...). An existing tenant may keep its current one.
+     */
+    private function notReservedSubdomain(?string $current = null): \Closure
+    {
+        return function (string $attribute, $value, \Closure $fail) use ($current) {
+            $value = strtolower((string) $value);
+            if ($current !== null && $value === strtolower($current)) {
+                return;
+            }
+            if (app(\App\Tenancy\HostResolver::class)->isReserved($value)) {
+                $fail("The subdomain '$value' is reserved for the platform. Please choose another.");
+            }
+        };
     }
 }

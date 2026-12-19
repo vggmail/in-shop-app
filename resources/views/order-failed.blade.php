@@ -36,7 +36,7 @@
             </div>
 
             <div class="mt-4 shadow-sm" id="capture">
-                @if(isset($order))
+                @if(isset($order) && app(\App\Services\Orders\OrderAccess::class)->allows($order))
                     <div class="p-3 border rounded-3 bg-white mb-3">
                         <div class="text-muted small mb-1">REFERENCE ORDER ID</div>
                         <div class="fw-bold fs-4 text-dark">#{{ $order->order_number }}</div>

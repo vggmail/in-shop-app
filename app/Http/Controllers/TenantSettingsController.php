@@ -9,7 +9,7 @@ class TenantSettingsController extends Controller
 {
     public function index()
     {
-        if (!in_array(auth()->user()->role_id, [1, 2])) {
+        if (!auth()->user()->can('settings.manage')) { // was: role_id in [1, 2], which breaks when role IDs differ per database
             abort(403, "Unauthorized access. Only Admins can modify store settings.");
         }
         $tenant = app()->bound('tenant') ? app('tenant') : \App\Models\Tenant::first();
@@ -21,7 +21,7 @@ class TenantSettingsController extends Controller
 
     public function update(Request $request)
     {
-        if (!in_array(auth()->user()->role_id, [1, 2])) {
+        if (!auth()->user()->can('settings.manage')) { // was: role_id in [1, 2], which breaks when role IDs differ per database
             abort(403, "Unauthorized access. Only Admins can modify store settings.");
         }
         $tenant = app()->bound('tenant') ? app('tenant') : \App\Models\Tenant::first();
@@ -72,6 +72,7 @@ class TenantSettingsController extends Controller
         $tenantModel->online_enabled = $request->has('online_enabled');
         $tenantModel->starting_token = $request->starting_token ?? 100;
         
+        $oldFloorPlans = $tenantModel->floor_plans;
         if ($request->has('floor_plans')) {
             $val = $request->floor_plans;
             $parsed = is_string($val) ? json_decode($val, true) : $val;
@@ -88,6 +89,7 @@ class TenantSettingsController extends Controller
         }
         
         $tenantModel->save();
+        app(\App\Services\Tables\FloorPlanTables::class)->apply($oldFloorPlans, $tenantModel->floor_plans);
 
         return redirect()->back()->with('success', 'Store settings updated successfully!');
     }

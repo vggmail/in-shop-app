@@ -1,6 +1,6 @@
 @extends("layouts.admin")
 @section("content")
-<div class="d-flex flex-column flex-md-row justify-content-between mb-4 mt-2 gap-3 gap-md-0">
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4 mt-2 gap-3 gap-md-0">
     <div>
         <h2 class="mb-0 fw-bold"><i class="fas fa-th-large text-primary me-2"></i> Category Management</h2>
         <p class="text-muted small">Organize your menu with hierarchical categories and subcategories.</p>
@@ -10,9 +10,9 @@
     </button>
 </div>
 
-<div class="row">
+<div class="row" id="categoryGrid">
     @forelse($categories as $cat)
-    <div class="col-md-3 mb-4">
+    <div class="col-md-3 mb-4" data-id="{{ $cat->id }}">
         <div class="card border-0 shadow-sm rounded-4 overflow-hidden h-100 item-hover">
             <div class="position-relative bg-light text-center py-4 text-muted" style="min-height: 120px; display: flex; align-items: center; justify-content: center;">
                 @if($cat->image)
@@ -20,7 +20,8 @@
                 @else
                     <i class="fas fa-folder fa-3x opacity-25"></i>
                 @endif
-                <span class="badge {{ $cat->is_active ? 'bg-success' : 'bg-danger' }} position-absolute" style="top:15px; right:15px; font-size: 10px;">
+                <button type="button" class="btn btn-sm btn-light border position-absolute drag-handle" style="top:10px; left:10px; cursor: grab;" title="Drag to sort (or use the arrow keys)" aria-label="Move {{ $cat->name }}"><i class="fas fa-grip-vertical text-muted"></i></button>
+                <span class="badge {{ $cat->is_active ? 'bg-success' : 'bg-danger' }} position-absolute" style="top:15px; right:15px; font-size: var(--fs-2xs);">
                     {{ $cat->is_active ? 'ACTIVE' : 'INACTIVE' }}
                 </span>
             </div>
@@ -34,22 +35,25 @@
                     @else
                         <span class="badge bg-soft-primary text-primary fw-normal border-0">Root Category</span>
                     @endif
+                    @if($cat->available_from || $cat->available_until)
+                        <span class="ms-1"><i class="far fa-clock"></i> {{ substr((string) $cat->available_from, 0, 5) ?: 'opening' }} – {{ substr((string) $cat->available_until, 0, 5) ?: 'closing' }}</span>
+                    @endif
                 </p>
                 
                 <div class="d-flex justify-content-between mb-4 bg-light p-2 rounded-3">
                     <div class="text-center w-50">
                         <div class="fw-bold text-dark">{{ $cat->children_count }}</div>
-                        <div class="small text-muted text-uppercase" style="font-size: 8px; letter-spacing: 0.5px;">Sub-cats</div>
+                        <div class="small text-muted text-uppercase" style="font-size: var(--fs-2xs); letter-spacing: 0.5px;">Sub-cats</div>
                     </div>
                     <div class="text-center w-50 border-start">
                         <div class="fw-bold text-dark">{{ $cat->items_count }}</div>
-                        <div class="small text-muted text-uppercase" style="font-size: 8px; letter-spacing: 0.5px;">Items</div>
+                        <div class="small text-muted text-uppercase" style="font-size: var(--fs-2xs); letter-spacing: 0.5px;">Items</div>
                     </div>
                 </div>
 
                 <div class="d-flex gap-2">
                     <button class="btn btn-sm btn-outline-dark w-100 rounded-pill py-2 fw-bold" 
-                        onclick="editCategory({{ $cat->id }}, '{{ addslashes($cat->name) }}', {{ $cat->parent_id ?? 'null' }}, {{ $cat->is_active }}, '{{ $cat->image ? asset('storage/' . $cat->image) : '' }}')">
+                        onclick="editCategory({{ $cat->id }}, '{{ addslashes($cat->name) }}', {{ $cat->parent_id ?? 'null' }}, {{ $cat->is_active }}, '{{ $cat->image ? asset('storage/' . $cat->image) : '' }}', '{{ substr((string) $cat->available_from, 0, 5) }}', '{{ substr((string) $cat->available_until, 0, 5) }}')">
                         <i class="fas fa-edit small me-1"></i> Edit
                     </button>
                     <form action="{{ route('categories.destroy', $cat->id) }}" method="POST" class="w-100">
@@ -112,6 +116,15 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="col-6">
+                            <label class="small fw-bold text-muted text-uppercase mb-1" for="f_from">Served From</label>
+                            <input type="time" name="available_from" id="f_from" class="form-control bg-light border-0">
+                        </div>
+                        <div class="col-6">
+                            <label class="small fw-bold text-muted text-uppercase mb-1" for="f_until">Served Until</label>
+                            <input type="time" name="available_until" id="f_until" class="form-control bg-light border-0">
+                        </div>
+                        <div class="col-12 mt-1"><div class="form-text small">For example a breakfast menu, 08:00 to 11:00. Leave empty to serve all day. Subcategories follow these hours too.</div></div>
                         <div class="col-12 mt-4">
                             <div class="form-check form-switch p-0 d-flex align-items-center justify-content-between bg-light p-3 rounded-3">
                                 <label class="form-check-label fw-bold text-muted text-uppercase mb-0 ms-0" for="f_is_active">Show on Menu</label>
@@ -133,7 +146,11 @@
 @endsection
 
 @section("scripts")
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+<script src="{{ asset('js/menu-form.js') }}?v={{ filemtime(public_path('js/menu-form.js')) }}"></script>
 <script>
+sortableList(document.getElementById('categoryGrid'), '[data-id]', ids =>
+    postJson(@json(route('categories.reorder', [], false)), { ids }).catch(saveFailed));
 function openAddCategory() {
     $("#categoryForm")[0].reset();
     $("#categoryForm").attr("action", "{{ route('categories.store') }}");
@@ -149,7 +166,9 @@ function openAddCategory() {
     new bootstrap.Modal(document.getElementById("categoryModal")).show();
 }
 
-function editCategory(id, name, parentId, isActive, imageUrl) {
+function editCategory(id, name, parentId, isActive, imageUrl, from = '', until = '') {
+    $("#f_from").val(from);
+    $("#f_until").val(until);
     $("#categoryForm").attr("action", "/cp/categories/" + id);
     $("#method_field").html('@method("PUT")');
     $("#categoryModalTitle").text("Edit Category Details");

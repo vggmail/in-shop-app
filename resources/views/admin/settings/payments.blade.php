@@ -75,7 +75,7 @@
 </div>
 
 <style>
-    .border-dashed { border: 2px dashed #dee2e6 !important; }
+    .border-dashed { border: 2px dashed var(--app-border) !important; }
     .fw-800 { font-weight: 800; }
 </style>
 @endsection

@@ -142,85 +142,48 @@ class CentralRegistrationController extends Controller
         
         $subdomain = $baseSubdomain;
         $counter = 1;
-        while (Tenant::on('mysql')->where('subdomain', $subdomain)->exists()) {
+        $hosts = app(\App\Tenancy\HostResolver::class);
+        while ($hosts->isReserved($subdomain) || Tenant::on('mysql')->withTrashed()->where('subdomain', $subdomain)->exists()) {
             $subdomain = $baseSubdomain . $counter;
             $counter++;
         }
 
-        $prefix = config('database.tenant_prefix', 'ovinfc6a_');
-        $dbName = $prefix . $subdomain;
-
         // 15 days trial expiration
         $expiresAt = now()->addDays(15);
 
-        // 1. Create central tenant entry
-        $tenant = Tenant::on('mysql')->create([
-            'name' => $request->business_name,
-            'subdomain' => $subdomain,
-            'is_active' => true,
-            'expires_at' => $expiresAt,
-            'phone' => $request->phone,
-            'whatsapp_number' => $request->whatsapp_number
-        ]);
+        // Common default password
+        $commonPassword = 'password123';
 
-        // 2. Create physical database
+        // Tenant record, database (MySQL or cPanel API), schema, roles and owner login
         try {
-            DB::statement("CREATE DATABASE IF NOT EXISTS `$dbName` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-        } catch (\Exception $e) {
-            $tenant->forceDelete();
-            \Illuminate\Support\Facades\Log::error("Dynamic DB creation failed: " . $e->getMessage());
-            return response()->json([
-                'status' => false,
-                'message' => 'Failed to initialize workspace: ' . $e->getMessage()
-            ], 500);
-        }
-
-        // 3. Switch database dynamically and run migrations
-        try {
-            Config::set('database.connections.tenant.database', $dbName);
-            DB::purge('tenant');
-            DB::reconnect('tenant');
-
-            // Run migrations on tenant DB
-            Artisan::call('migrate', [
-                '--database' => 'tenant',
-                '--force' => true
-            ]);
-
-            // Seed roles and initial data
-            Artisan::call('db:seed', [
-                '--database' => 'tenant',
-                '--force' => true
-            ]);
-
-            // Create admin user in tenant DB
-            $adminRole = Role::on('tenant')->where('name', 'Admin')->first();
-            if (!$adminRole) {
-                $adminRole = Role::on('tenant')->create(['name' => 'Admin']);
-            }
-
-            // Common default password
-            $commonPassword = 'password123';
-
-            $adminUser = User::on('tenant')->create([
+            $provisioned = app(\App\Tenancy\TenantProvisioner::class)->provision([
+                'name' => $request->business_name,
+                'subdomain' => $subdomain,
+                'is_active' => true,
+                'expires_at' => $expiresAt,
+                'phone' => $request->phone,
+                'whatsapp_number' => $request->whatsapp_number,
+            ], [
                 'name' => $request->owner_name,
                 'email' => $email,
                 'phone' => $request->phone,
-                'password' => Hash::make($commonPassword),
-                'role_id' => $adminRole->id,
+                'password' => $commonPassword,
             ]);
+        } catch (\App\Tenancy\Provisioning\ProvisioningException $e) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Failed to initialize workspace. Please try again in a few minutes.',
+            ], 500);
+        }
 
+        $tenant = $provisioned->tenant;
+        $adminUser = $provisioned->owner;
+
+        try {
             // Determine URLs
             $appUrl = config('app.url', 'http://localhost');
-            $parsedUrl = parse_url($appUrl);
-            $host = $parsedUrl['host'] ?? 'localhost';
-            if (strpos($host, 'retail.') === 0) {
-                $host = substr($host, 7);
-            }
-            $scheme = $parsedUrl['scheme'] ?? 'http';
-            $port = isset($parsedUrl['port']) ? ':' . $parsedUrl['port'] : '';
-            
-            $loginUrl = "{$scheme}://{$subdomain}.{$host}{$port}/login";
+            $tenantRoot = app(\App\Tenancy\TenantManager::class)->urlFor($subdomain);
+            $loginUrl = $tenantRoot.'/login';
             
             // Send Welcome Mail with credentials
             try {
@@ -239,7 +202,7 @@ class CentralRegistrationController extends Controller
             ]);
 
             // 4. Generate Auto-login signed URL
-            \Illuminate\Support\Facades\URL::forceRootUrl("{$scheme}://{$subdomain}.{$host}{$port}");
+            \Illuminate\Support\Facades\URL::forceRootUrl($tenantRoot);
             $autologinUrl = \Illuminate\Support\Facades\URL::temporarySignedRoute(
                 'central.autologin', 
                 now()->addMinutes(5), 

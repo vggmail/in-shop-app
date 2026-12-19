@@ -161,7 +161,7 @@
 </div>
 
 <style>
-    .bg-success-soft { background-color: #ecfdf5; }
-    .bg-info-soft { background-color: #eff6ff; }
+    .bg-success-soft { background-color: var(--app-success-subtle); }
+    .bg-info-soft { background-color: var(--app-info-subtle); }
 </style>
 @endsection

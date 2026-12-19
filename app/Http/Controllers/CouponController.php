@@ -41,12 +41,9 @@ class CouponController extends Controller {
         $coupon = $this->repo->findByCode($request->code);
         if(!$coupon) return response()->json(["status" => false, "msg" => "Invalid or inactive coupon"]);
         
-        if($coupon->expiry_date && $coupon->expiry_date < date('Y-m-d')) {
-            return response()->json(["status" => false, "msg" => "This coupon has expired on " . $coupon->expiry_date]);
-        }
-
-        if($request->total && $coupon->min_bill_amount > $request->total) {
-            return response()->json(["status" => false, "msg" => "Minimum bill amount required: ₹" . $coupon->min_bill_amount]);
+        // Without a total only the coupon itself is checked
+        if($problem = $coupon->problemFor($request->total ? (float) $request->total : PHP_INT_MAX)) {
+            return response()->json(["status" => false, "msg" => $problem]);
         }
 
         return response()->json(["status" => true, "coupon" => $coupon]);

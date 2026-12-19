@@ -30,7 +30,7 @@ class OrderStatusMail extends Mailable
      */
     public function envelope(): Envelope
     {
-        $subject = ($this->order->status == 'Preparing') ? 'Order Received: #' : 'Order Status Update: #';
+        $subject = ($this->order->status == 'Pending') ? 'Order Received: #' : 'Order Status Update: #';
         return new Envelope(
             subject: $subject . $this->order->order_number,
         );

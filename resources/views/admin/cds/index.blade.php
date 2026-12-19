@@ -4,26 +4,28 @@
 
 @section('styles')
 <style>
-    .cds-topbar { background: #fff; border-bottom: 1px solid #e2e8f0; }
-    .badge-ready { background: #dcfce7; color: #15803d; animation: pulse-green 1.5s infinite; }
+    .cds-topbar { background: var(--app-surface); border-bottom: 1px solid var(--app-border); }
+    .badge-ready { background: var(--app-success-muted); color: var(--app-success-text); animation: pulse-green 1.5s infinite; }
     @keyframes pulse-green { 0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.2); } 70% { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); } 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); } }
-    .card-ready { border-color: #22c55e !important; background: #f0fdf4 !important; }
-    .btn-pay { background: #f59e0b; color: #fff; border: none; padding: 10px; border-radius: 8px; font-weight: bold; flex: 1; transition: 0.2s; }
-    .btn-pay:hover { background: #d97706; transform: translateY(-1px); }
-    .btn-complete { background: #22c55e; color: #fff; border: none; padding: 10px; border-radius: 8px; font-weight: bold; flex: 1; transition: 0.2s; }
-    .btn-complete:hover { background: #16a34a; transform: translateY(-1px); }
-    .payment-badge { font-size: 0.65rem; padding: 2px 6px; border-radius: 4px; font-weight: bold; margin-left: 5px; }
-    .payment-paid { background: #dcfce7; color: #166534; }
-    .payment-pending { background: #fee2e2; color: #991b1b; }
-    .text-white { color: #1e293b !important; }
+    .card-ready { border-color: var(--app-success) !important; background: var(--app-success-subtle) !important; }
+    .btn-pay { background: var(--app-warning-muted); color: var(--app-warning-text); border: 1px solid color-mix(in srgb, var(--app-warning) 45%, transparent); padding: 10px; border-radius: 8px; font-weight: bold; flex: 1; transition: 0.2s; }
+    .btn-pay:hover { background: var(--app-warning-solid); color: #fff; transform: translateY(-1px); }
+    .btn-complete { background: var(--app-success-solid); color: #fff; border: none; padding: 10px; border-radius: 8px; font-weight: bold; flex: 1; transition: 0.2s; }
+    .btn-complete:hover { background: #15803d; transform: translateY(-1px); }
+    .payment-badge { font-size: var(--fs-2xs); padding: 2px 6px; border-radius: 4px; font-weight: bold; margin-left: 5px; }
+    .payment-paid { background: var(--app-success-muted); color: var(--app-success-text); }
+    .payment-pending { background: var(--app-danger-muted); color: var(--app-danger-text); }
+    .text-white { color: var(--app-text-1) !important; }
 </style>
 @endsection
 
 @section('content')
 <div class="kds-filters">
     <button class="kds-filter-btn active" onclick="filterCDS('all', this)">All active</button>
+    <button class="kds-filter-btn" onclick="filterCDS('Pending', this)">New</button>
     <button class="kds-filter-btn" onclick="filterCDS('Ready', this)">Ready to Handover</button>
     <button class="kds-filter-btn" onclick="filterCDS('Preparing', this)">Preparing</button>
+    <button class="kds-filter-btn" onclick="filterCDS('Served', this)">Served, bill open</button>
 </div>
 
 <div class="kds-board" id="cds-board">
@@ -46,7 +48,7 @@
                 </div>
                 <div class="text-end">
                     <span class="order-type-badge {{ $isReady ? 'badge-ready' : 'badge-dinein' }}">
-                        {{ $order->status }}
+                        {{ $order->status === 'Pending' ? 'New' : $order->status_label }}
                     </span>
                     <br>
                     <span class="payment-badge {{ $isPaid ? 'payment-paid' : 'payment-pending' }}">
@@ -57,7 +59,7 @@
 
             <div class="kds-items" style="min-height: 80px;">
                 <div class="fw-bold text-white">{{ $order->customer?->name ?? 'Guest' }}</div>
-                <div class="text-muted small">{{ $order->items_count }} Items | ₹{{ number_format($order->grand_total, 2) }}</div>
+                <div class="text-muted small">{{ (int) $order->items_count }} {{ Str::plural('item', (int) $order->items_count) }} | ₹{{ number_format($order->grand_total, 2) }}</div>
                 @if($order->table_number)
                     <div class="mt-2 text-info fw-bold">Table: {{ $order->table_number }}</div>
                 @endif
@@ -65,20 +67,34 @@
 
             <div class="kds-card-footer gap-2">
                 @if(!$isPaid)
-                    <button class="btn-pay" onclick="updateCDS({{ $order->id }}, {payment_status: 'Paid'}, this)">
+                    @can('payments.collect')
+                    <button class="btn-pay" onclick="updateCDS({{ $order->id }}, 'pay', {}, this)">
                         <i class="fas fa-money-bill me-1"></i> Paid
                     </button>
+                    @endcan
                 @endif
-                <button class="btn-complete" onclick="updateCDS({{ $order->id }}, {status: 'Completed'}, this)">
-                    <i class="fas fa-check-double me-1"></i> Handover
-                </button>
+                @can('orders.update_status')
+                    @if($order->status === 'Pending')
+                        <button class="btn-complete" onclick="updateCDS({{ $order->id }}, 'handover', {status: 'Accepted'}, this)">
+                            <i class="fas fa-check me-1"></i> Accept
+                        </button>
+                    @elseif($order->status !== 'Served')
+                        <button class="btn-complete" onclick="updateCDS({{ $order->id }}, 'handover', {status: 'Served'}, this)">
+                            <i class="fas fa-check-double me-1"></i> {{ ['Dine-in' => 'Served', 'Home Delivery' => 'Out for delivery'][$order->order_type] ?? 'Handover' }}
+                        </button>
+                    @elseif($isPaid)
+                        <button class="btn-complete" onclick="updateCDS({{ $order->id }}, 'handover', {status: 'Completed'}, this)">
+                            <i class="fas fa-check-double me-1"></i> Delivered
+                        </button>
+                    @endif
+                @endcan
             </div>
         </div>
     @empty
         <div class="kds-empty" id="cds-empty-state" style="grid-column: 1/-1;">
             <div class="empty-icon">🛋️</div>
             <h3>Queue is empty!</h3>
-            <p>Ready orders will appear here for handover.</p>
+            <p>New orders and orders ready for handover appear here.</p>
         </div>
     @endforelse
 </div>
@@ -88,11 +104,13 @@
 <script>
     const CSRF = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
     
-    function updateCDS(orderId, data, btn) {
+    // action: 'pay' or 'handover' (with the new status)
+    function updateCDS(orderId, action, data, btn) {
+        const label = btn.innerHTML;
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
 
-        fetch(`/cp/cds/${orderId}/update`, {
+        fetch(`/cp/cds/${action}/${orderId}`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -104,19 +122,16 @@
         .then(r => r.json())
         .then(res => {
             if (res.success) {
-                if (data.status === 'Completed') {
-                    document.getElementById(`cds-card-${orderId}`).remove();
-                    checkEmpty();
-                } else {
-                    // Update payment UI locally
-                    const card = document.getElementById(`cds-card-${orderId}`);
-                    card.setAttribute('data-payment', 'Paid');
-                    const badge = card.querySelector('.payment-badge');
-                    badge.className = 'payment-badge payment-paid';
-                    badge.textContent = 'PAID (' + res.payment_method + ')';
-                    btn.remove(); // Remove "Paid" button
-                }
+                location.reload(); // cards are rendered by the server; the filter is kept below
+            } else {
+                alert(res.message || 'This could not be saved.');
+                location.reload();
             }
+        })
+        .catch(() => {
+            btn.disabled = false;
+            btn.innerHTML = label;
+            alert('No connection. Please try again.');
         });
     }
 
@@ -127,6 +142,7 @@
     }
 
     function filterCDS(filter, btn) {
+        sessionStorage.setItem('cds-filter', filter);
         document.querySelectorAll('.kds-filter-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         document.querySelectorAll('.kds-card').forEach(card => {
@@ -135,20 +151,46 @@
         });
     }
 
-    // Auto-poll for CDS
-    function pollCDS() {
-        fetch('/cp/cds/poll')
-        .then(r => r.json())
-        .then(data => {
-            // Very basic sync - if new orders found, reload or append
-            // For now, let's just refresh if counts differ for simplicity in this demo
-            // or we can implement full DOM diffing if needed.
-            const currentCount = document.querySelectorAll('.kds-card').length;
-            if (data.orders.length > currentCount) {
-                location.reload(); 
+    // Live sync (shared poller, see public/js/realtime.js). Before, the counter
+    // only reloaded when the number of orders grew, so an order marked Ready in
+    // the kitchen, paid or cancelled elsewhere did not show here.
+    function showCounts(data) {
+        document.getElementById('kds-preparing-count').textContent = data.preparing_count;
+        document.getElementById('kds-ready-count').textContent = data.ready_count;
+    }
+    function syncCDS(data) {
+        showCounts(data);
+        const live = new Map(data.orders.map(o => [String(o.id), o]));
+        let needsReload = false, removed = 0;
+
+        document.querySelectorAll('.kds-card[id^="cds-card-"]').forEach(card => {
+            const order = live.get(card.id.replace('cds-card-', ''));
+            if (!order) {
+                card.remove(); // handed over / cancelled elsewhere
+                removed++;
+            } else if (card.getAttribute('data-status') !== order.status
+                    || card.getAttribute('data-payment') !== order.payment_status) {
+                needsReload = true; // e.g. kitchen marked it Ready
             }
         });
+        data.orders.forEach(o => {
+            if (!document.getElementById('cds-card-' + o.id)) needsReload = true; // new order
+        });
+
+        if (needsReload) {
+            location.reload(); // cards are rendered by the server; the filter is kept below
+        } else if (removed > 0) {
+            checkEmpty(); // last card gone: show the empty state once
+        }
     }
-    setInterval(pollCDS, 5000);
+    showCounts({ preparing_count: {{ $orders->where('status', 'Preparing')->count() }}, ready_count: {{ $orders->where('status', 'Ready')->count() }} });
+    const cdsFeed = AppRealtime.subscribe('cds', { url: @json(route('cds.poll', [], false)), onData: syncCDS });
+
+    // Keep the chosen filter across the reloads above
+    (function () {
+        const saved = sessionStorage.getItem('cds-filter');
+        const btn = saved && [...document.querySelectorAll('.kds-filter-btn')].find(b => b.getAttribute('onclick').includes("'" + saved + "'"));
+        if (btn) filterCDS(saved, btn);
+    })();
 </script>
 @endsection

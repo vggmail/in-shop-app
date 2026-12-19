@@ -20,7 +20,7 @@ Your order is being processed for **{{ $order->order_type }}**.
 | Item | Qty | Price | Total |
 | :--- | :-- | :---- | :---- |
 @foreach($order->items as $item)
-| **{{ $item->item->name ?? 'Unknown' }}** @if($item->variant) ({{ $item->variant->name }}) @endif @if($item->extras->count() > 0) <br> <small>Extras: {{ $item->extras->map(fn($e) => $e->extra->name)->join(', ') }}</small> @endif | {{ $item->quantity }} | ₹{{ number_format($item->price, 2) }} | ₹{{ number_format($item->total, 2) }} |
+| **{{ $item->display_name }}** @if($item->display_variant) ({{ $item->display_variant }}) @endif @if($item->extras->count() > 0) <br> <small>Extras: {{ $item->extra_names }}</small> @endif | {{ $item->quantity }} | ₹{{ number_format($item->price, 2) }} | ₹{{ number_format($item->total, 2) }} |
 @endforeach
 </x-mail::table>
 

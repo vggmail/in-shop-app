@@ -30,6 +30,10 @@ class UserAdminController extends Controller {
         if (!$isSuper) {
             $rolesQuery->where('name', '!=', 'Super Admin');
         }
+        if (!$user->isAdmin()) {
+            // Only the owner (Admin) may hand out the Admin role.
+            $rolesQuery->where('name', '!=', 'Admin');
+        }
         $roles = $rolesQuery->get();
 
         return view("admin.users.index", compact("users", "roles"));
@@ -46,6 +50,7 @@ class UserAdminController extends Controller {
         if ($selectedRole->name === 'Super Admin' && !auth()->user()->isSuperAdmin()) {
             abort(403, "You are not authorized to create a Super Admin.");
         }
+        $this->guardAdminRole($selectedRole);
 
         $user = User::withTrashed()->where("email", $request->email)->first();
         
@@ -83,6 +88,7 @@ class UserAdminController extends Controller {
         if ($user->isSuperAdmin() && !auth()->user()->isSuperAdmin()) {
             abort(403, "You cannot modify a Super Admin account.");
         }
+        $this->guardAdminAccount($user);
 
         $request->validate([
             'name' => 'required|string|max:255',
@@ -94,6 +100,7 @@ class UserAdminController extends Controller {
         if ($selectedRole->name === 'Super Admin' && !auth()->user()->isSuperAdmin()) {
             abort(403, "You cannot promote a user to Super Admin.");
         }
+        $this->guardAdminRole($selectedRole);
         $user->name = $request->name;
         $user->email = $request->email;
         if($request->password) {
@@ -112,6 +119,7 @@ class UserAdminController extends Controller {
         if ($user->isSuperAdmin() && !auth()->user()->isSuperAdmin()) {
             abort(403, "You cannot delete a Super Admin account.");
         }
+        $this->guardAdminAccount($user);
 
         $isSelf = ($id == auth()->id());
         
@@ -125,5 +133,24 @@ class UserAdminController extends Controller {
         }
         
         return redirect()->back()->with("success", "User deleted successfully");
+    }
+
+    /**
+     * Staff with users.manage (e.g. a Manager or HR) must not be able to hand
+     * out the owner role, or they could grant themselves full access.
+     */
+    private function guardAdminRole(Role $role): void
+    {
+        if ($role->name === 'Admin' && !auth()->user()->isAdmin()) {
+            abort(403, "Only the store admin can assign the Admin role.");
+        }
+    }
+
+    /** Only the store admin can change or delete an Admin account. */
+    private function guardAdminAccount(User $user): void
+    {
+        if ($user->isAdmin() && !auth()->user()->isAdmin()) {
+            abort(403, "Only the store admin can change an Admin account.");
+        }
     }
 }

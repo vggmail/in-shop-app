@@ -1,6 +1,6 @@
 @extends("layouts.admin")
 @section("content")
-<div class="d-flex flex-column flex-md-row justify-content-between mb-4 mt-2 gap-3 gap-md-0">
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4 mt-2 gap-3 gap-md-0">
     <div>
         <h2 class="mb-0 fw-bold"><i class="fas fa-tags text-warning me-2"></i> Discount Coupons</h2>
         <p class="text-muted small">Create and manage promotional offers for your customers.</p>
