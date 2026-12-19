@@ -117,13 +117,21 @@ class SuperAdminController extends Controller
         if (!auth()->user()->isSuperAdmin()) abort(403);
         $tenant = Tenant::on('mysql')->findOrFail($id);
 
+        if ($request->has('custom_domain')) {
+            $request->merge(['custom_domain' => $this->bareDomain($request->input('custom_domain'))]);
+        }
+
         $request->validate([
             'name' => 'required|string|max:255',
             'subdomain' => ['required', 'alpha_dash', 'unique:mysql.tenants,subdomain,' . $id, $this->notReservedSubdomain($tenant->subdomain)],
+            'custom_domain' => ['nullable', 'max:190', 'regex:/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/', 'unique:mysql.tenants,custom_domain,' . $id, $this->notAPlatformDomain()],
             'expires_at' => 'nullable|date'
+        ], [
+            'custom_domain.regex' => 'Enter only the domain, for example mycafe.com.',
+            'custom_domain.unique' => 'Another store already uses this domain.',
         ]);
 
-        $data = $request->only('name', 'subdomain', 'expires_at');
+        $data = $request->only('name', 'subdomain', 'custom_domain', 'expires_at');
         $data['is_active'] = $request->has('is_active');
         $data['disable_home_page'] = $request->has('disable_home_page');
 
@@ -193,6 +201,27 @@ class SuperAdminController extends Controller
         $tenant->restore();
 
         return redirect()->route('super-admin.tenants.index', ['tab' => 'archived'])->with('success', "Tenant '{$tenant->subdomain}' has been restored.");
+    }
+
+    /** "https://www.MyCafe.com/menu" => "mycafe.com" */
+    private function bareDomain(?string $value): ?string
+    {
+        $value = preg_replace(['#^[a-z]+://#', '#[/:?\#].*$#', '#^www\.#', '#\.$#'], '', strtolower(trim((string) $value)));
+
+        return $value === '' ? null : $value;
+    }
+
+    /** Validation rule: our own domain and its subdomains belong to the platform. */
+    private function notAPlatformDomain(): \Closure
+    {
+        return function (string $attribute, $value, \Closure $fail) {
+            $base = app(\App\Tenancy\HostResolver::class)->baseDomain();
+            $hosts = [$base, config('tenancy.central_host'), config('tenancy.admin_host')];
+
+            if ($base !== '' && (in_array($value, $hosts, true) || str_ends_with($value, '.'.$base))) {
+                $fail('This is a domain of the platform. Enter the store\'s own domain, for example mycafe.com.');
+            }
+        };
     }
 
     /**

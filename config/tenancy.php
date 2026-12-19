@@ -11,6 +11,8 @@
 |   admin_host    admin.ovinfinity.com    platform Super Admin
 |   base_domain   ovinfinity.com          every cafe: {cafe}.ovinfinity.com
 |
+| A cafe can also have its own domain (Super Admin > edit tenant > Custom domain).
+|
 | Local example (Chrome/Edge send *.localhost to this machine):
 |   TENANCY_BASE_DOMAIN=localhost
 |   TENANCY_CENTRAL_HOST=posapp.localhost

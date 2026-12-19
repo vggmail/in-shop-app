@@ -133,6 +133,20 @@ class DomainSeparationTest extends TestCase
         $this->postJson(self::CENTRAL.'/auth/signup/register')->assertForbidden();
     }
 
+    public function test_the_tenant_pages_show_the_real_domain(): void
+    {
+        config([
+            'tenancy.base_domain' => 'shops.test', 'tenancy.central_host' => 'posapp.shops.test', 'tenancy.admin_host' => 'admin.shops.test',
+        ]);
+        $superAdmin = $this->centralUser('Super Admin');
+        $base = 'https://admin.shops.test/cp/super-admin/tenants';
+
+        $this->actingAs($superAdmin)->get($base)->assertOk()->assertSee('href="https://cafea.shops.test"', false);
+        foreach (['/create', '/'.$this->cafe->id.'/edit'] as $page) {
+            $this->actingAs($superAdmin)->get($base.$page)->assertOk()->assertSee('>.shops.test<', false)->assertDontSee('>.localhost<', false);
+        }
+    }
+
     public function test_the_super_admin_finds_a_working_signup_link(): void
     {
         $page = $this->actingAs($this->centralUser('Super Admin'))->get(self::ADMIN.'/cp/super-admin/tenants')->assertOk();
@@ -295,6 +309,54 @@ class DomainSeparationTest extends TestCase
         $this->withCookie(config('session.cookie'), $session)
             ->get(self::ADMIN.'/cp/super-admin/tenants')
             ->assertRedirect(route('login'));
+    }
+
+    // ---- Custom domain -----------------------------------------------------
+
+    public function test_a_custom_domain_opens_the_cafe_and_stays_in_the_address(): void
+    {
+        $this->createTenant('cafeb');
+        $this->cafe->update(['custom_domain' => 'mycafe.test']);
+        $user = $this->cafeUser('Admin');
+
+        $this->get('https://mycafe.test/')->assertOk()->assertSee('Cafea Cafe')->assertDontSee('cafea.localhost');
+        $this->get('https://www.mycafe.test/login')->assertOk();
+        $this->get($this->tenantUrl($this->cafe, '/login'))->assertOk();
+
+        $this->get('https://mycafe.test/cp/dashboard')->assertRedirect('https://mycafe.test/login');
+        $this->post('https://mycafe.test/login', ['email' => $user->email, 'password' => 'password'])
+            ->assertRedirect('https://mycafe.test/cp/dashboard');
+        $this->get('https://mycafe.test/cp/dashboard')->assertOk();
+
+        $this->get('https://mycafe.test'.$this->signupPath())->assertNotFound();
+        $this->get('https://mycafe.test/cp/super-admin/tenants')->assertNotFound();
+        $this->get('https://other.test/')->assertNotFound();
+        $this->get('https://shop.mycafe.test/')->assertNotFound();
+
+        $this->cafe->update(['is_active' => false]);
+        $this->get('https://mycafe.test/')->assertNotFound();
+    }
+
+    public function test_the_super_admin_sets_the_custom_domain(): void
+    {
+        $superAdmin = $this->centralUser('Super Admin');
+        $other = $this->createTenant('cafeb', ['custom_domain' => 'taken.test']);
+        $save = fn (?string $domain) => $this->actingAs($superAdmin)->put(self::ADMIN.'/cp/super-admin/tenants/'.$this->cafe->id, [
+            'name' => 'Cafea Cafe', 'subdomain' => 'cafea', 'is_active' => 1, 'custom_domain' => $domain,
+        ]);
+
+        $save(' https://www.MyCafe.com/menu ')->assertSessionHasNoErrors();
+        $this->assertSame('mycafe.com', $this->cafe->fresh()->custom_domain);
+        $this->actingAs($superAdmin)->get(self::ADMIN.'/cp/super-admin/tenants')->assertSee('https://mycafe.com');
+        $this->actingAs($superAdmin)->get(self::ADMIN.'/cp/super-admin/tenants/'.$this->cafe->id.'/edit')->assertSee('value="mycafe.com"', false);
+
+        foreach (['taken.test', 'posapp.localhost', 'cafeb.localhost', 'localhost', 'my cafe.com', '127.0.0.1', 'mycafe'] as $wrong) {
+            $save($wrong)->assertSessionHasErrors('custom_domain');
+        }
+        $this->assertSame('mycafe.com', $this->cafe->fresh()->custom_domain);
+
+        $save('')->assertSessionHasNoErrors();
+        $this->assertNull($this->cafe->fresh()->custom_domain);
     }
 
     // ---- Other hosts -------------------------------------------------------
