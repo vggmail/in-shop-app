@@ -47,7 +47,9 @@
                 </div>
                 
                 <div class="d-flex flex-wrap gap-2 mt-2">
+                    @menu('orders')
                     <a href="{{ route('orders.index', ['customer_search' => $c->phone]) }}" class="btn btn-xs btn-outline-primary flex-fill rounded-pill py-1 d-flex align-items-center justify-content-center" style="font-size: var(--fs-xs);"><i class="fas fa-history small me-1"></i> Order History</a>
+                    @endmenu
                     
                     <form action="{{ route('customers.reset-pin', $c->id) }}" method="POST" class="flex-fill">
                         @csrf
@@ -113,9 +115,11 @@
                         </td>
                         <td class="text-end pe-4">
                             <div class="d-flex justify-content-end gap-2">
+                                @menu('orders')
                                 <a href="{{ route('orders.index', ['customer_search' => $c->phone]) }}" class="btn btn-sm btn-light border shadow-sm rounded-pill px-3" title="History">
                                     <i class="fas fa-history text-primary me-1"></i> <small class="fw-bold">History</small>
                                 </a>
+                                @endmenu
                                 <form action="{{ route('customers.reset-pin', $c->id) }}" method="POST">
                                     @csrf
                                     <button type="button" class="btn btn-sm btn-light border shadow-sm rounded-pill px-3" title="Reset PIN"

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Tenant;
+use Illuminate\Validation\Rule;
 
 class TenantSettingsController extends Controller
 {
@@ -46,7 +47,9 @@ class TenantSettingsController extends Controller
             'cash_enabled' => 'nullable|boolean',
             'online_enabled' => 'nullable|boolean',
             'starting_token' => 'nullable|integer|min:1',
-            'floor_plans' => 'nullable|array'
+            'floor_plans' => 'nullable|array',
+            'item_loader' => ['nullable', Rule::in(['random', ...array_keys(Tenant::ITEM_LOADERS)])],
+            'item_placeholder' => ['nullable', Rule::in(['random', ...array_keys(Tenant::ITEM_PLACEHOLDERS)])],
         ]);
 
         $tenantModel = Tenant::find($tenant->id);
@@ -71,6 +74,11 @@ class TenantSettingsController extends Controller
         $tenantModel->cash_enabled = $request->has('cash_enabled');
         $tenantModel->online_enabled = $request->has('online_enabled');
         $tenantModel->starting_token = $request->starting_token ?? 100;
+        foreach (['item_loader', 'item_placeholder'] as $field) {
+            if ($request->filled($field)) {
+                $tenantModel->$field = $request->input($field);
+            }
+        }
         
         $oldFloorPlans = $tenantModel->floor_plans;
         if ($request->has('floor_plans')) {
@@ -88,7 +96,11 @@ class TenantSettingsController extends Controller
             $tenantModel->floor_plans = null;
         }
         
+        $changes = \App\Models\ActivityLog::changesOf($tenantModel);
         $tenantModel->save();
+        if ($changes) {
+            \App\Models\ActivityLog::record('updated', 'StoreSettings', $tenantModel->id, $tenantModel->name, $changes);
+        }
         app(\App\Services\Tables\FloorPlanTables::class)->apply($oldFloorPlans, $tenantModel->floor_plans);
 
         return redirect()->back()->with('success', 'Store settings updated successfully!');

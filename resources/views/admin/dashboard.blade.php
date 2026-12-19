@@ -16,6 +16,8 @@
 
 @section("content")
 <div class="container-fluid py-4">
+    @include('admin.inventory.partials.low-stock')
+    @include('admin.reports.partials.live')
     <div class="row align-items-center mb-5">
         <div class="col d-flex align-items-center">
             <div>

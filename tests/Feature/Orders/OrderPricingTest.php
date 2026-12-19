@@ -191,7 +191,7 @@ class OrderPricingTest extends TestCase
 
     public function test_a_customer_cannot_choose_source_status_discount_or_customer(): void
     {
-        PaymentGateway::create(['tenant_id' => $this->cafe->id, 'gateway_name' => 'PayU', 'is_active' => 1, 'settings' => []]);
+        PaymentGateway::create(['tenant_id' => $this->cafe->id, 'gateway_name' => 'PayU', 'is_active' => 1, 'settings' => ['key' => 'k', 'salt' => 's']]);
         $victim = Customer::create(['name' => 'Asha', 'phone' => '9876543210']);
         $coupon = Coupon::create(['code' => 'STAFF', 'discount_percentage' => 90, 'min_bill_amount' => 0, 'coupon_type' => 'Internal']);
         $tricks = ['source' => 'POS', 'status' => 'Completed', 'payment_status' => 'Paid', 'customer_id' => $victim->id, 'payment_method' => 'PayU'];

@@ -6,9 +6,10 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Traits\LogsActivity;
 
 class Category extends Model {
-    use SoftDeletes, HasServingHours, HasMenuOrder;
+    use LogsActivity, SoftDeletes, HasServingHours, HasMenuOrder;
     protected $fillable = ["name", "slug", "parent_id", "image", "is_active", "sort_order", "available_from", "available_until"];
 
     protected static function boot() {

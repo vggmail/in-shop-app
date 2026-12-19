@@ -36,6 +36,14 @@ return [
     'admin_host' => strtolower((string) env('TENANCY_ADMIN_HOST', '')),
 
     /*
+    | true: central_host is also a cafe (the public demo). With central_host
+    | retailapp.ovinfinity.com, /store-signup/{token} stays the signup of new stores and every
+    | other page is the cafe "retailapp", created in the Super Admin panel.
+    | Without such an active cafe the host is only the signup, as usual.
+    */
+    'demo_on_central' => (bool) env('TENANCY_DEMO_ON_CENTRAL', false),
+
+    /*
     | Hosts that match none of the above (127.0.0.1, localhost, an unknown
     | domain) fall back to the first tenant, the way local development always
     | worked. Off by default outside the local environment: there an unknown

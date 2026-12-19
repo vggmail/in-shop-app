@@ -5,6 +5,7 @@ namespace App\Providers;
 use Illuminate\Support\ServiceProvider;
 
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Blade;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -29,6 +30,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Paginator::useBootstrapFive();
+
+        // @menu('orders') ... @endmenu: only when the Super Admin has this menu on for the cafe
+        Blade::if('menu', fn (string ...$keys) => \App\Models\Tenant::menuOpen(...$keys));
 
         view()->composer('layouts.admin', function ($view) {
             $pendingCount = \App\Models\Order::openOnline()->count();

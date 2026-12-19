@@ -8,10 +8,10 @@ use App\Http\Requests\PlaceOrderRequest;
 
 class HomeController extends Controller {
     public function index() {
-        // Platform hosts have no storefront: posapp.* goes to signup, admin.* to the panel
+        // Platform hosts have no storefront. The signup opens only with its link (SignupLink).
         $context = app()->bound('tenancy.context') ? app('tenancy.context') : null;
         if ($context === \App\Tenancy\HostResolver::CENTRAL) {
-            return redirect()->route('central.signup');
+            abort(404);
         }
         if ($context === \App\Tenancy\HostResolver::ADMIN) {
             return redirect('/cp/dashboard');
@@ -42,7 +42,7 @@ class HomeController extends Controller {
                 ->get();
         }
 
-        $activeGateways = \App\Models\PaymentGateway::where('tenant_id', $tenant->id)->where('is_active', 1)->pluck('gateway_name')->toArray();
+        $activeGateways = \App\Services\Payments\PayUAccount::accepting($tenant) ? ['PayU'] : [];
         // Opened through the QR code on a table
         $qrTable = $tenant->dine_in_enabled ? app(\App\Services\Tables\TableSession::class)->table() : null;
 

@@ -16,6 +16,10 @@
     .payment-paid { background: var(--app-success-muted); color: var(--app-success-text); }
     .payment-pending { background: var(--app-danger-muted); color: var(--app-danger-text); }
     .text-white { color: var(--app-text-1) !important; }
+    .cds-bill { background: var(--app-surface); border: 1px solid var(--app-border); border-radius: 12px; padding: 12px 14px; min-width: 240px; }
+    .cds-bill-btn { background: var(--app-surface-2); color: var(--app-text-1); border: 1px solid var(--app-border); border-radius: 8px; padding: 6px 12px; font-size: var(--fs-sm); font-weight: 700; text-decoration: none; }
+    .cds-bill-btn:hover { background: var(--app-primary); color: #fff; }
+    .cds-bill-btn:disabled { opacity: .5; }
 </style>
 @endsection
 
@@ -27,6 +31,36 @@
     <button class="kds-filter-btn" onclick="filterCDS('Preparing', this)">Preparing</button>
     <button class="kds-filter-btn" onclick="filterCDS('Served', this)">Served, bill open</button>
 </div>
+
+{{-- One bill per table: all its unpaid orders are paid together --}}
+@if($tableBills->isNotEmpty())
+<div class="px-3 pt-3" id="cds-table-bills">
+    <div class="small fw-bold text-uppercase text-muted mb-2">Table bills</div>
+    <div class="d-flex flex-wrap gap-3">
+        @foreach($tableBills as $bill)
+            <div class="cds-bill">
+                <div class="d-flex justify-content-between align-items-start gap-3">
+                    <div>
+                        <div class="fw-bold text-white">{{ $bill['label'] }}</div>
+                        <div class="small text-muted">{{ $bill['count'] }} {{ Str::plural('order', $bill['count']) }} to pay</div>
+                    </div>
+                    <div class="fs-5 fw-bold text-white">₹{{ number_format($bill['due'], 2) }}</div>
+                </div>
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                    @can('payments.collect')
+                        @foreach(\App\Services\Orders\TableBill::METHODS as $method)
+                            <button type="button" class="cds-bill-btn" onclick="payTable(this, {{ Js::from($bill['query']) }}, '{{ $method }}', '₹{{ number_format($bill['due'], 2) }}')">{{ $method }}</button>
+                        @endforeach
+                    @endcan
+                    @can('orders.view')
+                        <a class="cds-bill-btn" href="{{ route('cds.table.bill', $bill['query']) }}" target="_blank"><i class="fas fa-print"></i> Bill</a>
+                    @endcan
+                </div>
+            </div>
+        @endforeach
+    </div>
+</div>
+@endif
 
 <div class="kds-board" id="cds-board">
     @forelse($orders as $order)
@@ -133,6 +167,23 @@
             btn.innerHTML = label;
             alert('No connection. Please try again.');
         });
+    }
+
+    // Settles the whole bill of one table, then the screen is drawn again
+    function payTable(btn, query, method, amount) {
+        if (!confirm(`Collect ${amount} as ${method} for this table? All its unpaid orders will be marked paid.`)) return;
+        btn.disabled = true;
+        fetch(@json(route('cds.table.pay', [], false)), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+            body: JSON.stringify({ ...query, method: method })
+        })
+        .then(r => r.json().then(data => ({ ok: r.ok, data: data })))
+        .then(res => {
+            if (res.ok && res.data.success) location.reload();
+            else { alert(res.data.message || 'This could not be saved.'); location.reload(); }
+        })
+        .catch(() => { btn.disabled = false; alert('No connection. Please try again.'); });
     }
 
     function checkEmpty() {

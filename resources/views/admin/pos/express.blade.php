@@ -263,7 +263,7 @@
                     </div>
                     <div class="col-3">
                         <label class="small fw-bold text-muted text-uppercase mb-1 fs-2xs">COUPON CODE</label>
-                        <input type="text" id="coupon_code" class="form-control form-control-sm rounded-pill border text-center" placeholder="...">
+                        <input type="text" id="coupon_code" class="form-control form-control-sm rounded-pill border text-center" placeholder="..." title="Type the code and press Enter" onkeydown="if (event.key === 'Enter') { event.preventDefault(); applyExpressCoupon(); }" onchange="applyExpressCoupon()">
                     </div>
                 </div>
             </div>
@@ -281,8 +281,8 @@
                     <span id="sub-total" class="fw-bold">₹0.00</span>
                 </div>
                 <div class="d-flex justify-content-between mb-3 text-success small">
-                    <span class="fw-bold">Discount</span>
-                    <span class="fw-bold">-₹0.00</span>
+                    <span class="fw-bold" id="express-discount-label">Discount</span>
+                    <span class="fw-bold" id="express-discount">-₹0.00</span>
                 </div>
                 <div class="d-flex justify-content-between align-items-center mb-4 pt-3 border-top">
                     <span class="h5 fw-bold mb-0 text-dark">Total Payable</span>
@@ -586,6 +586,9 @@
             list.innerHTML = `<div class="text-center py-5 opacity-25"><i class="fas fa-shopping-basket fa-4x mb-3"></i><p>No items in the cart yet.</p></div>`;
             totalEl.textContent = '₹0.00';
             subTotalEl.textContent = '₹0.00';
+            expressCoupon = null; // no cart, no coupon
+            document.getElementById('express-discount').textContent = '-₹0.00';
+            document.getElementById('express-discount-label').textContent = 'Discount';
             return;
         }
 
@@ -610,19 +613,46 @@
                 </div>
             `;
         });
-        totalEl.textContent = '₹' + total.toFixed(2);
+        const discount = expressDiscount(total);
+        totalEl.textContent = '₹' + (total - discount).toFixed(2);
         subTotalEl.textContent = '₹' + total.toFixed(2);
+        document.getElementById('express-discount').textContent = '-₹' + discount.toFixed(2);
+        document.getElementById('express-discount-label').textContent = expressCoupon && discount > 0 ? 'Discount (' + expressCoupon.code + ')' : 'Discount';
     }
 
     function clearCart() {
         cart = [];
+        document.getElementById('coupon_code').value = '';
         renderCart();
     }
+
+    // Coupon: the server checks it again when the order is placed (same rule as the POS screen)
+    let expressCoupon = null; // { id, code, percent, min } of this order
+    const expressRound = n => Math.round(n * 100) / 100;
+    const cartTotal = () => cart.reduce((s, i) => s + (i.price * i.qty), 0);
+
+    function expressDiscount(total) {
+        if (!expressCoupon || total <= 0 || total < expressCoupon.min) return 0;
+        return expressRound(total * Math.min(100, Math.max(0, expressCoupon.percent)) / 100);
+    }
+
+    window.applyExpressCoupon = function () {
+        const code = document.getElementById('coupon_code').value.trim();
+        if (!code) { expressCoupon = null; renderCart(); return; }
+        const total = cartTotal();
+        if (total <= 0) return alert('Add items before applying a coupon!');
+        $.post("{{ route('coupons.check') }}", { code: code, total: total, _token: CSRF }, function (res) {
+            if (!res.status) { expressCoupon = null; renderCart(); return alert(res.msg || 'Invalid coupon'); }
+            expressCoupon = { id: res.coupon.id, code: res.coupon.code, percent: parseFloat(res.coupon.discount_percentage) || 0, min: parseFloat(res.coupon.min_bill_amount) || 0 };
+            renderCart();
+        }).fail(() => alert('Failed to verify coupon. Server error.'));
+    };
 
     function checkout() {
         const method = document.getElementById('payment_method').value;
         if (cart.length === 0) return alert('Cart is empty!');
-        const total = cart.reduce((s, i) => s + (i.price * i.qty), 0);
+        const total = cartTotal();
+        const discount = expressDiscount(total);
         
         const data = {
             order_type: currentOrderType,
@@ -632,7 +662,9 @@
             payment_method: method,
             payment_status: 'Paid',
             total_amount: total,
-            grand_total: total,
+            discount_amount: discount,
+            coupon_id: discount > 0 ? expressCoupon.id : null,
+            grand_total: expressRound(total - discount),
             source: 'POS',
             items: cart.map(i => ({
                 item_id: i.id,

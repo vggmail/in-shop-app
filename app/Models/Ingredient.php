@@ -4,10 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Traits\LogsActivity;
 
 class Ingredient extends Model
 {
-    use SoftDeletes;
+    use LogsActivity, SoftDeletes;
     protected $fillable = [
         'name',
         'unit',
@@ -27,6 +28,12 @@ class Ingredient extends Model
         'is_alcohol' => 'boolean',
         'bottle_size_ml' => 'decimal:2'
     ];
+
+    /** At or below the minimum. A minimum of 0 means: tell me only when it runs out. */
+    public function scopeLow($query)
+    {
+        return $query->where('is_active', true)->whereColumn('stock_quantity', '<=', 'min_stock_level');
+    }
 
     public function recipes()
     {

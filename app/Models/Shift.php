@@ -34,6 +34,16 @@ class Shift extends Model
         return $this->hasMany(PettyCash::class);
     }
 
+    /** Cash taken during this shift, less cash given back in it: by the time of the payment, not of the order. */
+    public function cashCollected(): float
+    {
+        $during = fn (string $column) => Payment::where('method', 'Cash')->whereIn('status', ['Paid', 'Refunded'])
+            ->where($column, '>=', $this->opened_at)
+            ->when($this->closed_at, fn ($q) => $q->where($column, '<=', $this->closed_at));
+
+        return round((float) $during('paid_at')->sum('amount') - (float) $during('refunded_at')->sum('refund_amount'), 2);
+    }
+
     public function orders()
     {
         // Orders placed during this shift

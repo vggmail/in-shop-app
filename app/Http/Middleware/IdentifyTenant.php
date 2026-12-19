@@ -6,6 +6,7 @@ use App\Tenancy\HostResolver;
 use App\Tenancy\TenantManager;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 class IdentifyTenant
@@ -21,7 +22,14 @@ class IdentifyTenant
      */
     public function handle(Request $request, Closure $next): Response
     {
+        $this->keepSessionOnItsHost($request);
+
         [$context, $subdomain] = app(HostResolver::class)->resolve($request->getHost());
+
+        // The demo cafe on the central host: everything there except the signup pages
+        if ($context === HostResolver::CENTRAL && ! $this->isSignupPage($request) && ($demo = $this->openDemo())) {
+            [$context, $subdomain] = [HostResolver::TENANT, $demo];
+        }
 
         app()->instance('tenancy.context', $context);
 
@@ -106,6 +114,44 @@ class IdentifyTenant
         app()->instance('is_tenant_subdomain', true);
 
         return $next($request);
+    }
+
+    /**
+     * A session belongs to the host it began on. All hosts share the session
+     * storage and the key, and a login is only a user id: without this, the
+     * cookie of user 1 of a cafe, copied to another host, is user 1 there,
+     * on the admin host the Super Admin.
+     */
+    private function keepSessionOnItsHost(Request $request): void
+    {
+        if (! $request->hasSession()) {
+            return;
+        }
+
+        $session = $request->session();
+        $host = strtolower($request->getHost());
+        $owner = $session->get('tenancy.host');
+
+        // A login without a host is from before this check: log in once more
+        if ($owner !== $host && ($owner !== null || $session->has(Auth::guard('web')->getName()))) {
+            $session->invalidate();
+        }
+
+        $session->put('tenancy.host', $host);
+    }
+
+    private function isSignupPage(Request $request): bool
+    {
+        return in_array('host:central', $request->route()?->gatherMiddleware() ?? [], true);
+    }
+
+    /** Subdomain of the demo cafe on the central host, if it exists and is open. */
+    private function openDemo(): ?string
+    {
+        $subdomain = app(HostResolver::class)->demoSubdomain();
+        $demo = $subdomain ? \App\Models\Tenant::on('mysql')->where('subdomain', $subdomain)->where('is_active', true)->first() : null;
+
+        return $demo && ! $demo->expires_at?->isPast() ? $subdomain : null;
     }
 
     private function initializeTenant(string $subdomain): void

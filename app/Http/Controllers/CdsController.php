@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Realtime\Etag;
 use App\Services\Orders\InvalidStatusChange;
 use App\Services\Orders\OrderStatus;
+use App\Services\Orders\TableBill;
 use App\Services\Orders\OrderWorkflow;
 use App\Services\Payments\OrderPaymentRecorder;
 use Illuminate\Http\Request;
@@ -13,7 +14,7 @@ use Illuminate\Http\Request;
 /** Counter: what is coming, what can be handed over, what still has to be paid. */
 class CdsController extends Controller
 {
-    public function index()
+    public function index(TableBill $bills)
     {
         // Ready first: somebody is waiting for it
         $orders = Order::with('customer')->withSum('items as items_count', 'quantity')
@@ -22,7 +23,7 @@ class CdsController extends Controller
             ->orderBy('created_at')->orderBy('id')
             ->get();
 
-        return view('admin.cds.index', compact('orders'));
+        return view('admin.cds.index', ['orders' => $orders, 'tableBills' => $bills->groups()]);
     }
 
     /**
@@ -51,6 +52,47 @@ class CdsController extends Controller
         $payments->markPaid($order, ['method' => $order->payment_method, 'amount' => $order->grand_total]);
 
         return $this->state($order->fresh());
+    }
+
+    /** Counter: the bill of one table, all its unpaid orders at once. */
+    public function tablePay(Request $request, TableBill $bills)
+    {
+        $data = $request->validate([
+            'table_id' => 'required_without:table_number|nullable|integer',
+            'table_number' => 'required_without:table_id|nullable|string|max:30',
+            'method' => 'required|in:'.implode(',', TableBill::METHODS),
+        ]);
+
+        $orders = $bills->unpaid($data['table_id'] ?? null, $data['table_number'] ?? null);
+        if ($orders->isEmpty()) {
+            return response()->json(['success' => false, 'message' => 'Nothing to pay on this table. It may have been paid already.'], 409);
+        }
+
+        $result = $bills->settle($orders, $data['method']);
+
+        return response()->json(['success' => true, 'orders' => $result['orders'], 'total' => $result['total']]);
+    }
+
+    /** Printable bill of a table: every open order on it, and what is still to pay. */
+    public function tableBill(Request $request, TableBill $bills)
+    {
+        $data = $request->validate([
+            'table_id' => 'required_without:table_number|nullable|integer',
+            'table_number' => 'required_without:table_id|nullable|string|max:30',
+        ]);
+
+        $orders = $bills->openOrders($data['table_id'] ?? null, $data['table_number'] ?? null);
+        abort_if($orders->isEmpty(), 404, 'No open orders on this table.');
+        $label = $orders->first()->table?->label ?? 'Table '.$orders->first()->table_number;
+        $tenant = app()->bound('tenant') ? app('tenant') : \App\Models\Tenant::first();
+
+        return view('admin.cds.table_bill', [
+            'orders' => $orders,
+            'label' => $label,
+            'tenant' => $tenant,
+            'due' => round((float) $orders->where('payment_status', 'Pending')->sum('grand_total'), 2),
+            'paid' => round((float) $orders->where('payment_status', 'Paid')->sum('grand_total'), 2),
+        ]);
     }
 
     /**

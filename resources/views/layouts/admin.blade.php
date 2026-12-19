@@ -165,6 +165,15 @@
         @media (prefers-reduced-motion: reduce) {
             .sidebar, .sidebar *, .sidebar-overlay { transition: none !important; }
         }
+        /* Short screens (laptops at 1366x768 or less): tighter rows, so a whole group such as Catalog fits without scrolling */
+        @media (max-height: 800px) {
+            .sb-brand { min-height: 56px; padding-top: 10px; padding-bottom: 10px; }
+            .sb-section { margin-top: 6px; }
+            .sb-section-label { padding: 6px 10px 4px; }
+            .sb-link { height: 34px; }
+            .sb-sublink { height: 29px; }
+            .sb-nav { padding-top: 2px; }
+        }
         .main-content { min-height: 100vh; display: flex; flex-direction: column; transition: all 0.3s; }
         .top-navbar { background: var(--app-surface); padding: 10px 30px; border-bottom: 1px solid var(--app-border); }
         .content-area { padding: 25px; flex-grow: 1; }
@@ -190,10 +199,9 @@
     <div class="row g-0 flex-nowrap min-vh-100">
         <aside class="col-auto sidebar {{ request()->has('fullscreen') ? 'd-none' : '' }}" id="admin-sidebar" aria-label="Sidebar">
             @php
-                // Super Admin always sees all menus; regular admins are controlled per tenant
-                $isSuperAdmin = auth()->user()->isSuperAdmin();
-                $menuInfo     = isset($tenant_info) ? $tenant_info : null;
-                $canSeeMenu   = fn(string $key) => $isSuperAdmin || !$menuInfo || $menuInfo->isMenuEnabled($key);
+                // Every main menu has a switch per cafe (Tenant::MENUS, set on the Super Admin's tenant page).
+                // The Super Admin always sees all menus.
+                $canSeeMenu   = fn(string $key) => \App\Models\Tenant::menuOpen($key);
                 // A link shows only if the menu is enabled for this cafe AND the user has a permission for it
                 // admin.ovinfinity.com is only for tenant management: no cafe links there.
                 // The Tenants link shows only where its pages exist (admin host, or before domains are set up).
@@ -208,18 +216,22 @@
                     'pos'           => $show('pos', 'pos.use'),
                     'express_pos'   => $show('express_pos', 'pos.use'),
                     'table_view'    => $show('table_view', 'tables.view'),
-                    'tables'        => $show('table_view', 'tables.manage'),
+                    'tables'        => $show('tables', 'tables.manage'),
                     'kds'           => $show('kds', 'kds.view'),
                     'cds'           => $show('cds', 'cds.view'),
                     'orders'        => $show('orders', 'orders.view'),
                     'catalog'       => $show('catalog', 'menu.manage'),
                     'relationships' => $show('relationships', 'customers.manage', 'coupons.manage'),
-                    'inventory'     => $show('inventory', 'inventory.manage'),
+                    'inventory'     => $show('inventory', 'inventory.manage', 'suppliers.manage'),
                     'bar'           => $show('bar', 'bar.manage'),
                     'shifts'        => $show('shifts', 'shifts.use'),
+                    'staff'         => $show('staff', 'staff.manage'),
+                    'attendance'    => $show('attendance', 'attendance.manage'),
+                    'leaves'        => $show('attendance', 'leaves.manage'),
+                    'payroll'       => $show('payroll', 'payroll.manage'),
+                    'my_work'       => ! $onAdminHost && $canSeeMenu('my_work') && \App\Models\Employee::where('user_id', $authUser->id)->exists(),
                     'financials'    => $show('financials', 'expenses.manage', 'payments.view', 'reports.view'),
-                    // System Settings: per-permission (Admin has all); not controllable by super admin's menu toggles
-                    'settings'      => ! $onAdminHost && $authUser->canAny(['settings.manage', 'users.manage', 'roles.manage', 'logs.view']),
+                    'settings'      => $show('settings', 'settings.manage', 'users.manage', 'roles.manage', 'logs.view'),
                 ];
                 $any = fn(string ...$keys) => collect($keys)->contains(fn ($k) => $nav[$k]);
 
@@ -230,8 +242,9 @@
 
                 $catalogOpen    = request()->routeIs('items.*', 'categories.*', 'modifier-groups.*');
                 $crmOpen        = request()->routeIs('customers.*') || request()->routeIs('coupons.*');
-                $inventoryOpen  = request()->is('cp/inventory*');
+                $inventoryOpen  = request()->is('cp/inventory*') || request()->is('cp/purchases*') || request()->is('cp/suppliers*');
                 $financialsOpen = request()->routeIs('payments.*') || request()->routeIs('reports.*') || request()->routeIs('expenses.*');
+                $staffOpen      = request()->routeIs('staff.*', 'attendance.*', 'leaves.*', 'payroll.*', 'duties.*');
                 $settingsOpen   = request()->routeIs('settings.*') || request()->routeIs('users.*') || request()->routeIs('roles.*') || request()->routeIs('logs.*') || (! $onAdminHost && request()->routeIs('super-admin.tenants.*'));
             @endphp
 
@@ -320,12 +333,43 @@
                         @endif
                         @if($nav['inventory'])
                             <x-sidebar.group id="inventorySubmenu" icon="fas fa-boxes-stacked" label="Inventory" :active="$inventoryOpen">
-                                <x-sidebar.sublink :href="route('ingredients.index')" label="Ingredient Master" :active="request()->is('cp/inventory/ingredients*')" />
-                                <x-sidebar.sublink :href="route('recipes.index')" label="Recipes Builder" :active="request()->is('cp/inventory/recipes*')" />
+                                @can('inventory.manage')
+                                    <x-sidebar.sublink :href="route('ingredients.index')" label="Ingredient Master" :active="request()->is('cp/inventory/ingredients*')" />
+                                    <x-sidebar.sublink :href="route('recipes.index')" label="Recipes Builder" :active="request()->is('cp/inventory/recipes*')" />
+                                @endcan
+                                @can('suppliers.manage')
+                                    <x-sidebar.sublink :href="route('purchases.index')" label="Purchase Bills" :active="request()->is('cp/purchases*')" />
+                                    <x-sidebar.sublink :href="route('suppliers.index')" label="Suppliers" :active="request()->is('cp/suppliers*')" />
+                                @endcan
                             </x-sidebar.group>
                         @endif
                         @if($nav['bar'])
                             <x-sidebar.link :href="route('bar.wastage.index')" icon="fas fa-martini-glass" label="Bar Console" :active="request()->is('cp/bar*')" />
+                        @endif
+                    </x-sidebar.section>
+                @endif
+
+                @if($any('staff', 'attendance', 'leaves', 'payroll', 'my_work'))
+                    <x-sidebar.section label="Staff">
+                        @if($any('staff', 'attendance', 'leaves', 'payroll'))
+                            <x-sidebar.group id="staffSubmenu" icon="fas fa-id-badge" label="Staff & Salary" :active="$staffOpen">
+                                @if($nav['staff'])
+                                    <x-sidebar.sublink :href="route('staff.index')" label="Staff Profiles" :active="request()->routeIs('staff.*')" />
+                                @endif
+                                @if($nav['attendance'])
+                                    <x-sidebar.sublink :href="route('attendance.index')" label="Attendance" :active="request()->routeIs('attendance.*')" />
+                                @endif
+                                @if($nav['leaves'])
+                                    <x-sidebar.sublink :href="route('leaves.index')" label="Leaves & Holidays" :active="request()->routeIs('leaves.*')" />
+                                @endif
+                                @if($nav['payroll'])
+                                    <x-sidebar.sublink :href="route('payroll.index')" label="Salary" :active="request()->routeIs('payroll.*')" />
+                                    <x-sidebar.sublink :href="route('duties.index')" label="Extra Duty" :active="request()->routeIs('duties.*')" />
+                                @endif
+                            </x-sidebar.group>
+                        @endif
+                        @if($nav['my_work'])
+                            <x-sidebar.link :href="route('my-work.index')" icon="fas fa-calendar-check" label="My Work" :active="request()->routeIs('my-work.*')" />
                         @endif
                     </x-sidebar.section>
                 @endif
@@ -563,13 +607,13 @@
             lastOrderId = data.latest_id;
         }
         @if(! (app()->bound('tenancy.context') && app('tenancy.context') === 'admin'))
-        @can('orders.view')
+        @if(auth()->user()->can('orders.view') && \App\Models\Tenant::menuOpen('orders', 'pos', 'express_pos', 'table_view', 'cds'))
         window.ordersFeed = AppRealtime.subscribe('orders-badge', {
             url: '{{ route("orders.check-pending") }}',
             immediate: true,
             onData: handlePendingOrders,
         });
-        @endcan
+        @endif
         @endif
         $(document).ready(function() {
             // ---------------- Sidebar ----------------

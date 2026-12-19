@@ -39,9 +39,10 @@
                         <label class="form-label small fw-bold text-muted text-uppercase">Merchant Salt</label>
                         <div class="input-group">
                             <span class="input-group-text bg-light border-0"><i class="fas fa-shield-alt text-muted"></i></span>
-                            <input type="password" name="payu_salt" class="form-control bg-light border-0 rounded-end-3" 
-                                value="{{ old('payu_salt', $gateways['PayU']->settings['salt'] ?? '') }}" placeholder="Enter PayU Merchant Salt">
+                            <input type="password" name="payu_salt" class="form-control bg-light border-0 rounded-end-3" autocomplete="new-password"
+                                placeholder="{{ empty($gateways['PayU']->settings['salt']) ? 'Enter PayU Merchant Salt' : 'Saved. Leave empty to keep it' }}">
                         </div>
+                        <small class="text-muted d-block mt-2">Like a password: it is stored encrypted and never shown again.</small>
                     </div>
                     <div class="col-md-6">
                         <label class="form-label small fw-bold text-muted text-uppercase">Environment Mode</label>
@@ -52,6 +53,10 @@
                         <small class="text-muted d-block mt-2">Use Test Mode for integration testing. Switch to Live when ready to accept real payments.</small>
                     </div>
                 </div>
+                @if(($gateways['PayU']->is_active ?? false) && ($gateways['PayU']->settings['mode'] ?? 'test') === 'test')
+                <div class="alert alert-warning small mt-4 mb-0" id="payu-test-warning"><strong>PayU is on in Test Mode.</strong> Anyone can pay with a test card: the order shows as Paid, but no money comes in. Use Live Mode for real customers.</div>
+                @endif
+                <p class="small text-muted mt-3 mb-0">Money from online payments goes straight into the PayU account of this key. Without your own key and salt, customers cannot pay online with PayU.</p>
             </div>
         </div>
 

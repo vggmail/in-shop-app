@@ -2,6 +2,8 @@
 
 namespace App\Authorization;
 
+use App\Models\Tenant;
+
 /**
  * Catalogue of tenant-level permissions and the default access of each role.
  *
@@ -32,6 +34,7 @@ final class Permissions
             'orders.view' => 'View orders and print invoices',
             'orders.update_status' => 'Change order status / hand over orders',
             'orders.cancel' => 'Cancel orders',
+            'orders.edit' => 'Change items of an unpaid order, also after 60 seconds',
             'tables.view' => 'View table status',
             'tables.manage' => 'Manage tables and print QR codes',
         ],
@@ -60,6 +63,13 @@ final class Permissions
         'Inventory & Bar' => [
             'inventory.manage' => 'Manage ingredients and recipes',
             'bar.manage' => 'Bar console (wastage, happy hours, excise)',
+            'suppliers.manage' => 'Suppliers, purchase bills and payments to suppliers',
+        ],
+        'Staff & Salary' => [
+            'staff.manage' => 'Staff profiles (without the salary)',
+            'attendance.manage' => 'Mark attendance and see attendance reports',
+            'leaves.manage' => 'Approve leaves, manage holidays and leave types',
+            'payroll.manage' => 'See and change salaries, overtime, extra duty and salary payments',
         ],
         'Administration' => [
             'users.manage' => 'Manage staff login accounts',
@@ -77,10 +87,11 @@ final class Permissions
     public const DEFAULT_ROLES = [
         self::ADMIN => ['*'],
         'Manager' => [
-            'dashboard.view', 'pos.use', 'orders.view', 'orders.update_status', 'orders.cancel', 'tables.view', 'tables.manage',
+            'dashboard.view', 'pos.use', 'orders.view', 'orders.update_status', 'orders.cancel', 'orders.edit', 'tables.view', 'tables.manage',
             'kds.view', 'kds.update', 'cds.view',
             'payments.view', 'payments.collect', 'payments.export', 'reports.view', 'expenses.manage',
-            'shifts.use', 'menu.manage', 'customers.manage', 'coupons.manage', 'inventory.manage', 'bar.manage',
+            'shifts.use', 'menu.manage', 'customers.manage', 'coupons.manage', 'inventory.manage', 'bar.manage', 'suppliers.manage',
+            'attendance.manage', 'leaves.manage',
             'logs.view',
         ],
         'Cashier' => [
@@ -94,7 +105,7 @@ final class Permissions
             'dashboard.view', 'orders.view', 'payments.view', 'payments.export', 'reports.view', 'expenses.manage',
         ],
         'HR' => [
-            // Staff, attendance, salary and leave permissions arrive with Phase 5.
+            'staff.manage', 'attendance.manage', 'leaves.manage', 'payroll.manage',
         ],
         'Waiter' => [
             'pos.use', 'orders.view', 'tables.view', 'cds.view', 'shifts.use',
@@ -103,19 +114,33 @@ final class Permissions
 
     /**
      * Where a user lands after login, in order of preference: the first page
-     * they are allowed to open. route name => permission.
+     * they are allowed to open. route name => [permission, menu of the cafe].
      */
     public const LANDING_PAGES = [
-        'dashboard' => 'dashboard.view',
-        'pos.index' => 'pos.use',
-        'kds.index' => 'kds.view',
-        'cds.index' => 'cds.view',
-        'orders.index' => 'orders.view',
-        'reports.index' => 'reports.view',
-        'payments.index' => 'payments.view',
-        'items.index' => 'menu.manage',
-        'ingredients.index' => 'inventory.manage',
-        'users.index' => 'users.manage',
+        'dashboard' => ['dashboard.view', 'dashboard'],
+        'pos.index' => ['pos.use', 'pos'],
+        'pos.express' => ['pos.use', 'express_pos'],
+        'kds.index' => ['kds.view', 'kds'],
+        'cds.index' => ['cds.view', 'cds'],
+        'orders.index' => ['orders.view', 'orders'],
+        'tables.index' => ['tables.view', 'table_view'],
+        'reports.index' => ['reports.view', 'financials'],
+        'payments.index' => ['payments.view', 'financials'],
+        'expenses.index' => ['expenses.manage', 'financials'],
+        'items.index' => ['menu.manage', 'catalog'],
+        'tables.manage' => ['tables.manage', 'tables'],
+        'customers.index' => ['customers.manage', 'relationships'],
+        'coupons.index' => ['coupons.manage', 'relationships'],
+        'ingredients.index' => ['inventory.manage', 'inventory'],
+        'suppliers.index' => ['suppliers.manage', 'inventory'],
+        'bar.wastage.index' => ['bar.manage', 'bar'],
+        'shifts.index' => ['shifts.use', 'shifts'],
+        'staff.index' => ['staff.manage', 'staff'],
+        'attendance.index' => ['attendance.manage', 'attendance'],
+        'leaves.index' => ['leaves.manage', 'attendance'],
+        'payroll.index' => ['payroll.manage', 'payroll'],
+        'settings.index' => ['settings.manage', 'settings'],
+        'users.index' => ['users.manage', 'settings'],
     ];
 
     /**
@@ -124,8 +149,8 @@ final class Permissions
      */
     public static function landingRouteFor($user): string
     {
-        foreach (self::LANDING_PAGES as $route => $permission) {
-            if ($user->can($permission)) {
+        foreach (self::LANDING_PAGES as $route => [$permission, $menu]) {
+            if ($user->can($permission) && Tenant::menuOpen($menu)) {
                 return $route;
             }
         }

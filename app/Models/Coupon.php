@@ -2,9 +2,13 @@
 namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Traits\LogsActivity;
 
 class Coupon extends Model {
-    use SoftDeletes;
+    use LogsActivity, SoftDeletes;
+
+    public function activityName(): ?string { return $this->code; }
+
     protected $fillable = ["code", "discount_percentage", "expiry_date", "min_bill_amount", "coupon_type", "show_on_home"];
 
     /** Why this coupon cannot be used on a bill of this amount, or null. */

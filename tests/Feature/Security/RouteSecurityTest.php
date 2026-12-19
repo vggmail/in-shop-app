@@ -159,6 +159,26 @@ class RouteSecurityTest extends TestCase
             ->assertOk();
     }
 
+    public function test_super_admin_switches_the_menus_of_a_cafe(): void
+    {
+        $superAdmin = $this->userWithRole('Super Admin');
+        $path = $this->tenantUrl($this->cafe, '/cp/super-admin/tenants/'.$this->cafe->id);
+        $form = ['name' => $this->cafe->name, 'subdomain' => $this->cafe->subdomain, 'is_active' => 1, 'menus_shown' => 1];
+        $all = array_keys(\App\Models\Tenant::MENUS);
+
+        $this->actingAs($superAdmin)->get($path.'/edit')->assertOk()->assertSee('value="payroll"', false)->assertSee('value="attendance"', false);
+
+        $this->actingAs($superAdmin)->put($path, $form + ['enabled_menus' => array_diff($all, ['payroll'])])->assertSessionHasNoErrors();
+        $this->assertFalse($this->cafe->fresh()->isMenuEnabled('payroll'));
+        $this->assertTrue($this->cafe->fresh()->isMenuEnabled('attendance'));
+
+        $this->actingAs($superAdmin)->put($path, $form)->assertSessionHasNoErrors(); // everything unticked
+        $this->assertFalse($this->cafe->fresh()->isMenuEnabled('pos'));
+
+        $this->actingAs($superAdmin)->put($path, $form + ['enabled_menus' => $all])->assertSessionHasNoErrors();
+        $this->assertNull($this->cafe->fresh()->enabled_menus);
+    }
+
     /** payments/{id} was registered first and swallowed "export". */
     public function test_payments_export_route_is_reachable(): void
     {

@@ -26,7 +26,7 @@
             @if($tenant->disable_home_page)
                 The online menu of this cafe is switched off, so the QR codes cannot take orders yet. The Super Admin can switch it on.
             @else
-                Dine-in is switched off in <a href="{{ route('settings.index') }}">Store Settings</a>, so the QR codes open the menu without a table.
+                Dine-in is switched off in @menu('settings')<a href="{{ route('settings.index') }}">Store Settings</a>@else Store Settings @endmenu, so the QR codes open the menu without a table.
             @endif
         </div>
     @endif
@@ -75,11 +75,11 @@
                                         @endif
                                     </td>
                                     <td>
-                                        @can('orders.view')
+                                        @if(auth()->user()->can('orders.view') && \App\Models\Tenant::menuOpen('orders'))
                                             <a href="{{ route('orders.index', ['table_id' => $t->id]) }}">{{ $t->orders_count }}</a>
                                         @else
                                             {{ $t->orders_count }}
-                                        @endcan
+                                        @endif
                                     </td>
                                     <td class="text-end pe-4 text-nowrap">
                                         <button type="button" class="btn btn-sm btn-light border rounded-pill px-3" onclick="openQr({{ $t->id }})" @disabled(! $t->is_active)><i class="fas fa-qrcode small me-1"></i> <small class="fw-bold">QR</small></button>

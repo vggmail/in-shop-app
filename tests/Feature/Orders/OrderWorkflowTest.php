@@ -298,6 +298,8 @@ class OrderWorkflowTest extends TestCase
         $order = $this->order(more: ['payment_method' => 'PayU']);
         $data = ['status' => 'failure', 'txnid' => $order->order_number.'T1234', 'amount' => '100.00', 'key' => 'k', 'firstname' => 'A', 'email' => 'a@b.c', 'productinfo' => 'X'];
 
+        \App\Models\PaymentAttempt::create(['order_id' => $order->id, 'txnid' => $data['txnid'], 'status' => 'Initiated', 'amount' => 100]);
+
         $this->send('/payu/failure', $data)->assertOk();
         $this->send('/payu/failure', $data + ['hash' => str_repeat('a', 128)])->assertOk();
         $this->assertSame('Pending Payment', $order->fresh()->status, 'anyone can open that address');

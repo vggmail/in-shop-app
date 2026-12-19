@@ -116,6 +116,7 @@ class CustomerOrderTest extends TestCase
     private function payUReturn(Order $order, string $status = 'success'): array
     {
         $data = ['status' => $status, 'firstname' => 'Asha', 'amount' => number_format($order->grand_total, 2, '.', ''), 'txnid' => $order->order_number.'T1234', 'productinfo' => 'ORD', 'email' => 'a@shop.com', 'key' => 'k', 'mihpayid' => 'MIH1'];
+        \App\Models\PaymentAttempt::firstOrCreate(['txnid' => $data['txnid']], ['order_id' => $order->id, 'status' => 'Initiated', 'amount' => $order->grand_total]);
         $data['hash'] = hash('sha512', implode('|', ['s', $status, ...array_fill(0, 10, ''), $data['email'], $data['firstname'], $data['productinfo'], $data['amount'], $data['txnid'], $data['key']]));
 
         return $data;

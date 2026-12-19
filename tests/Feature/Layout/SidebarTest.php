@@ -98,7 +98,8 @@ class SidebarTest extends TestCase
         $this->assertStringContainsString('Orders', $sidebar);
         $this->assertStringNotContainsString('Bar Console', $sidebar);
         $this->assertStringNotContainsString('Kitchen Display', $sidebar);
-        $this->assertStringContainsString('System Settings', $sidebar, 'settings are not part of the menu toggles');
+        $this->assertStringContainsString('System Settings', $sidebar, 'not in a list saved before it had a switch: stays on');
+        $this->assertStringNotContainsString('Tables &amp; QR Codes', $sidebar, 'follows Table View until it is saved');
     }
 
     public function test_active_page_and_its_group_are_highlighted(): void

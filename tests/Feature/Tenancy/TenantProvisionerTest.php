@@ -145,7 +145,7 @@ class TenantProvisionerTest extends TestCase
         ]);
         Mail::fake();
 
-        $response = $this->withSession(['signup_email_verified_owner@cafeb.test' => true])
+        $response = $this->withSession(['signup_link_until' => now()->addDay()->timestamp, 'signup_email_verified_owner@cafeb.test' => true])
             ->postJson('http://posapp.localhost/auth/signup/register', [
                 'business_name' => 'CafeB',
                 'business_type' => 'cafe',
@@ -185,7 +185,7 @@ class TenantProvisionerTest extends TestCase
         };
         $this->app->instance(DatabaseProvisioner::class, $fake);
 
-        $this->withSession(['signup_email_verified_owner@x.test' => true])
+        $this->withSession(['signup_link_until' => now()->addDay()->timestamp, 'signup_email_verified_owner@x.test' => true])
             ->postJson('http://posapp.localhost/auth/signup/register', [
                 'business_name' => 'Admin', 'business_type' => 'cafe', 'owner_name' => 'O',
                 'email' => 'owner@x.test', 'phone' => '9876543210', 'whatsapp_number' => '9876543210',

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Authorization\Permissions;
 use App\Authorization\RolePermissionSync;
+use App\Models\ActivityLog;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -51,7 +52,9 @@ class RoleController extends Controller
         $role->syncPermissions($data['permissions'] ?? []);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        return redirect()->route('roles.index')->with('success', "Role \"{$role->name}\" created.");
+        ActivityLog::record('created', 'Role', $role->id, $role->name, $this->accessChanges([], $data['permissions'] ?? []));
+
+        return redirect()->route('roles.index')->with('success', "Role \"{$role->name}\" created.")->with('open_role', $role->id);
     }
 
     public function update(Request $request, $id)
@@ -72,7 +75,12 @@ class RoleController extends Controller
             'permissions.*' => [Rule::in(Permissions::all())],
         ]);
 
+        $changes = $this->accessChanges($role->permissions->pluck('name')->all(), $data['permissions'] ?? []);
+
         if (! $isBuiltIn) {
+            if ($role->name !== trim($data['name'])) {
+                $changes['name'] = ['old' => $role->name, 'new' => trim($data['name'])];
+            }
             $role->name = trim($data['name']);
             $role->save();
         }
@@ -80,7 +88,11 @@ class RoleController extends Controller
         $role->syncPermissions($data['permissions'] ?? []);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        return redirect()->route('roles.index')->with('success', "Permissions for \"{$role->name}\" saved.");
+        if ($changes) {
+            ActivityLog::record('updated', 'Role', $role->id, $role->name, $changes);
+        }
+
+        return redirect()->route('roles.index')->with('success', "Permissions for \"{$role->name}\" saved.")->with('open_role', $role->id);
     }
 
     public function destroy($id)
@@ -96,10 +108,23 @@ class RoleController extends Controller
             return redirect()->route('roles.index')->with('error', "Role \"{$role->name}\" is assigned to staff. Move them to another role first.");
         }
 
+        ActivityLog::record('deleted', 'Role', $role->id, $role->name);
         $role->delete();
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         return redirect()->route('roles.index')->with('success', "Role \"{$role->name}\" deleted.");
+    }
+
+    /** @return array<string, array{old: null, new: string}> for the activity log, in the words of the screen */
+    private function accessChanges(array $before, array $after): array
+    {
+        $labels = array_merge(...array_values(Permissions::GROUPS));
+        $say = fn (array $names) => ['old' => null, 'new' => implode('; ', array_map(fn ($n) => $labels[$n] ?? $n, $names))];
+
+        return array_filter([
+            'access_given' => ($given = array_diff($after, $before)) ? $say($given) : null,
+            'access_removed' => ($removed = array_diff($before, $after)) ? $say($removed) : null,
+        ]);
     }
 
     private function abortIfProtected(Role $role): void

@@ -18,10 +18,7 @@
 <div class="d-flex flex-column flex-md-row justify-content-between mb-4 mt-2 no-print gap-3 gap-md-0">
     <div class="d-flex align-items-center">
         <h2 class="mb-0 me-3"><i class="fas fa-chart-line text-primary"></i> Business Intelligence</h2>
-        <div class="btn-group shadow-sm rounded-pill overflow-hidden bg-white p-1">
-            <a href="{{ route('reports.index', ['tab' => 'classic']) }}" class="btn rounded-pill px-4 {{ $tab === 'classic' || !isset($tab) ? 'btn-primary text-white pointer-events-none' : 'btn-white text-muted' }}">Standard View</a>
-            <a href="{{ route('reports.index', ['tab' => 'analytics']) }}" class="btn rounded-pill px-4 {{ isset($tab) && $tab === 'analytics' ? 'btn-primary text-white pointer-events-none' : 'btn-white text-muted' }}">Advanced Analytics ✨</a>
-        </div>
+        @include('admin.reports.partials.tabs')
     </div>
     <div class="d-flex gap-2 bg-white rounded-pill p-1 shadow-sm border">
         <a href="?tab=analytics&range=7" class="btn rounded-pill px-3 py-1 {{ $range == '7' ? 'btn-dark text-white fw-bold pointer-events-none' : 'btn-link text-muted text-decoration-none' }}">7 Days</a>
