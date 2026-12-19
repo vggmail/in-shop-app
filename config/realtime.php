@@ -18,6 +18,7 @@ return [
         'cds' => (int) env('REALTIME_CDS_INTERVAL', 5),
         'order' => (int) env('REALTIME_ORDER_INTERVAL', 5), // the customer's own order
         'tables' => (int) env('REALTIME_TABLES_INTERVAL', 5),
+        'dashboard' => (int) env('REALTIME_DASHBOARD_INTERVAL', 10), // today's income
     ],
 
     // While a tab is in the background it polls this many times slower

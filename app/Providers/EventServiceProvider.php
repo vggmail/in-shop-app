@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Models\ActivityLog;
+use App\Models\User;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
 use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvider;
@@ -25,7 +28,12 @@ class EventServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Staff logins of a cafe show in its activity log.
+        Event::listen(function (Login $event) {
+            if (app()->bound('tenant') && $event->user instanceof User) {
+                ActivityLog::record('login', 'User', $event->user->id, $event->user->name, [], $event->user->id);
+            }
+        });
     }
 
     /**

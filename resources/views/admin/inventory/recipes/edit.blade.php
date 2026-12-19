@@ -53,7 +53,7 @@
                             </td>
                             <td>
                                 <div class="input-group">
-                                    <input type="number" step="0.0001" name="ingredients[{{ $index }}][quantity]" class="form-control qty-input" value="{{ $recipe->quantity }}" required>
+                                    <input type="number" step="0.001" min="0.001" name="ingredients[{{ $index }}][quantity]" class="form-control qty-input" value="{{ $recipe->quantity }}" required>
                                     <select class="form-select peg-helper {{ $recipe->ingredient->is_alcohol ? '' : 'd-none' }}" style="max-width: 140px;" onchange="applyPegHelper(this)">
                                         <option value="">Peg Helper</option>
                                         <option value="30">30 ml Peg</option>
@@ -82,6 +82,31 @@
             </button>
         </div>
     </div>
+
+    @if($addons)
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0">Add-ons</h5>
+            <div class="small text-muted">What an add-on uses on top of the item. A shared add-on group uses the same recipe on every item.</div>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table align-middle" id="addonsTable">
+                    <thead class="bg-light">
+                        <tr><th style="width: 35%;">Add-on</th><th style="width: 30%;">Ingredient</th><th style="width: 25%;">Quantity Used</th><th style="width: 10%;" class="text-end">Actions</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach($addonRecipe as $i => $line)
+                            @include('admin.inventory.recipes.partials.addon-row', ['i' => $i, 'line' => $line])
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <button type="button" class="btn btn-outline-primary btn-sm mt-3" onclick="addAddonRow()"><i class="fas fa-plus me-1"></i> Add Ingredient to an Add-on</button>
+        </div>
+    </div>
+    <template id="addon-row">@include('admin.inventory.recipes.partials.addon-row', ['i' => '__i__', 'line' => null])</template>
+    @endif
 
     <div class="d-flex justify-content-end">
         <button type="submit" class="btn btn-primary px-5 py-2">
@@ -118,7 +143,7 @@
                 </td>
                 <td>
                     <div class="input-group">
-                        <input type="number" step="0.0001" name="ingredients[${rowIndex}][quantity]" class="form-control qty-input" required placeholder="0.0000">
+                        <input type="number" step="0.001" min="0.001" name="ingredients[${rowIndex}][quantity]" class="form-control qty-input" required placeholder="0.000">
                         <select class="form-select peg-helper d-none" style="max-width: 140px;" onchange="applyPegHelper(this)">
                             <option value="">Peg Helper</option>
                             <option value="30">30 ml Peg</option>
@@ -138,6 +163,13 @@
         `;
         tableBody.insertAdjacentHTML('beforeend', row);
         rowIndex++;
+    }
+
+    let addonIndex = {{ $addonRecipe->count() }};
+
+    function addAddonRow() {
+        const html = document.getElementById('addon-row').innerHTML.replaceAll('__i__', addonIndex++);
+        document.querySelector('#addonsTable tbody').insertAdjacentHTML('beforeend', html);
     }
 
     function removeRow(btn) {

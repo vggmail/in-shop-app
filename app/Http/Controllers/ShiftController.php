@@ -46,10 +46,7 @@ class ShiftController extends Controller
         }
 
         // Calculate expected balance
-        $cashSales = Order::where('created_at', '>=', $shift->opened_at)
-            ->where('payment_method', 'Cash')
-            ->where('payment_status', 'Paid')
-            ->sum('grand_total');
+        $cashSales = $shift->cashCollected();
 
         $pettyIn = PettyCash::where('shift_id', $shift->id)->where('type', 'In')->sum('amount');
         $pettyOut = PettyCash::where('shift_id', $shift->id)->where('type', 'Out')->sum('amount');
@@ -71,10 +68,7 @@ class ShiftController extends Controller
         ]);
 
         // Re-calculate expected for final record
-        $cashSales = Order::where('created_at', '>=', $shift->opened_at)
-            ->where('payment_method', 'Cash')
-            ->where('payment_status', 'Paid')
-            ->sum('grand_total');
+        $cashSales = $shift->cashCollected();
 
         $pettyIn = PettyCash::where('shift_id', $shift->id)->where('type', 'In')->sum('amount');
         $pettyOut = PettyCash::where('shift_id', $shift->id)->where('type', 'Out')->sum('amount');

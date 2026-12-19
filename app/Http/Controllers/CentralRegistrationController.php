@@ -19,10 +19,14 @@ use Illuminate\Support\Str;
 class CentralRegistrationController extends Controller
 {
     /**
-     * Show the step-by-step signup form.
+     * Show the step-by-step signup form, for visitors with a valid signup link.
      */
-    public function showSignupForm()
+    public function showSignupForm(Request $request, \App\Tenancy\SignupLink $link, string $token)
     {
+        $until = $link->endOf($token) ?? abort(404);
+        abort_if($until <= now()->timestamp, 403, 'This signup link has expired. Please ask for a new one.');
+        $link->open($request, $until);
+
         return view('auth.signup');
     }
 

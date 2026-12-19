@@ -6,6 +6,8 @@ use App\Mail\OrderInvoiceMail;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\PaymentAttempt;
+use App\Models\PaymentGateway;
 use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\User;
@@ -34,7 +36,7 @@ class PaymentRecordingTest extends TestCase
         $this->cafe = $this->createTenant('cafea');
         $this->actingAsTenant($this->cafe);
         \App\Authorization\RolePermissionSync::run();
-        config(['services.payu.key' => 'testkey', 'services.payu.salt' => 'testsalt']);
+        PaymentGateway::create(['tenant_id' => $this->cafe->id, 'gateway_name' => 'PayU', 'is_active' => 1, 'settings' => ['key' => 'testkey', 'salt' => 'testsalt']]);
     }
 
     private function order(array $attrs = []): Order
@@ -55,6 +57,7 @@ class PaymentRecordingTest extends TestCase
             'status' => 'success', 'firstname' => 'Asha', 'amount' => $amount, 'txnid' => $order->order_number.'T1234',
             'productinfo' => 'Order', 'email' => 'asha@example.com', 'key' => 'testkey', 'mihpayid' => 'MIH123',
         ];
+        PaymentAttempt::firstOrCreate(['txnid' => $data['txnid']], ['order_id' => $order->id, 'status' => 'Initiated', 'amount' => $order->grand_total]);
         $udfs = str_repeat('|', 10); // udf10..udf1, all empty
         $data['hash'] = strtolower(hash('sha512',
             'testsalt|success'.$udfs.'|asha@example.com|Asha|Order|'.$amount.'|'.$data['txnid'].'|testkey'));

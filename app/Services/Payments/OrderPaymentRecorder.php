@@ -75,7 +75,7 @@ class OrderPaymentRecorder
             }
             OrderEvent::log($fresh, 'payment', $fresh->payment_status, $status);
             $fresh->update(['payment_status' => $status]);
-            Payment::where('order_id', $fresh->id)->update(['status' => $status]);
+            Payment::where('order_id', $fresh->id)->get()->each->update(['status' => $status]); // one by one: Payment keeps paid_at and refunded_at
         });
     }
 

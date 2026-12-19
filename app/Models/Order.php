@@ -12,6 +12,8 @@ class Order extends Model {
     /** Set (not saved) when createOrder returned an existing order for a repeated submit. */
     public bool $idempotentReplay = false;
 
+    public function activityName(): ?string { return $this->order_number; }
+
     public function customer() { return $this->belongsTo(Customer::class); }
     public function table() { return $this->belongsTo(RestaurantTable::class, "table_id")->withTrashed(); }
     public function items() { return $this->hasMany(OrderItem::class); }

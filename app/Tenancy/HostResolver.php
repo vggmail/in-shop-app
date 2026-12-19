@@ -66,6 +66,25 @@ class HostResolver
     }
 
     /**
+     * Name of the demo cafe that shares the central host (tenancy.demo_on_central), or null.
+     * The name stays reserved: only the Super Admin can create this cafe, not the signup.
+     */
+    public function demoSubdomain(): ?string
+    {
+        $suffix = '.'.$this->baseDomain();
+        $host = (string) config('tenancy.central_host');
+
+        if (! config('tenancy.demo_on_central') || ! $this->configured()
+            || $host === config('tenancy.admin_host') || ! str_ends_with($host, $suffix)) {
+            return null;
+        }
+
+        $label = substr($host, 0, -strlen($suffix));
+
+        return $this->isValidLabel($label) ? $label : null;
+    }
+
+    /**
      * Whether a cafe may use this subdomain.
      */
     public function isReserved(string $subdomain): bool

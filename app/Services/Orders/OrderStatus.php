@@ -30,6 +30,9 @@ final class OrderStatus
 
     public const CLOSED = [self::COMPLETED, self::CANCELLED];
 
+    /** The counter may change the items of an unpaid order in these statuses (any time, with orders.edit). */
+    public const STAFF_EDITABLE = [self::PENDING, self::ACCEPTED, self::PREPARING, self::READY, self::SERVED];
+
     /** One step back, for a wrong tap. */
     private const UNDO = [self::READY => self::PREPARING, self::SERVED => self::READY];
 

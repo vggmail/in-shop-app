@@ -210,6 +210,8 @@
         .fade-in-on-load { opacity: 0; transition: opacity 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94); }
         .fade-in-on-load.loaded { opacity: 1; }
 
+        @include('partials.item-art-css')
+
         /* ─── DESKTOP (≥768px): same shell as the /customer/orders page ─── */
         @media (min-width: 768px) {
             :root {
@@ -382,11 +384,9 @@
             <div class="h-scroll no-scrollbar">
                 @foreach($recentItems as $ri)
                 <div class="food-card deal-card" data-food="{{ $ri->food_type }}" onclick="openFoodModal({{ $ri->id }}, '{{ addslashes($ri->name) }}', '{{ addslashes($ri->description) }}', {{ $ri->price }}, {{ json_encode($ri->variants) }}, {{ json_encode($ri->extras) }}, '{{ $ri->feature_image }}', '{{ addslashes($ri->default_size) }}')">
-                    <div class="food-img skeleton-img-container {{ ($ri->image || $ri->feature_image) ? 'skeleton' : '' }}">
+                    <div class="food-img skeleton-img-container {{ ($ri->image || $ri->feature_image) ? 'skeleton' : 'no-photo' }}">
                         @if($ri->image || $ri->feature_image)
                             <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="{{ asset('storage/'.$ri->feature_thumb) }}" class="w-100 h-100 object-fit-cover fade-in-on-load lazy-load" alt="{{ $ri->name }}">
-                        @else
-                            <i class="fas fa-history fa-2x"></i>
                         @endif
                     </div>
                     <div class="food-body">
@@ -437,11 +437,9 @@
                 @foreach($items as $i)
                 <div class="col-6 col-md-4 col-lg-3 food-item-box" data-food="{{ $i->food_type }}" data-cat="{{ Str::slug($i->category->name) }}">
                     <div class="food-card" onclick="openFoodModal({{ $i->id }}, '{{ addslashes($i->name) }}', '{{ addslashes($i->description) }}', {{ $i->price }}, {{ json_encode($i->variants) }}, {{ json_encode($i->extras) }}, '{{ $i->feature_image }}', '{{ addslashes($i->default_size) }}')">
-                        <div class="food-img skeleton-img-container {{ ($i->image || $i->feature_image) ? 'skeleton' : '' }}">
+                        <div class="food-img skeleton-img-container {{ ($i->image || $i->feature_image) ? 'skeleton' : 'no-photo' }}">
                             @if($i->image || $i->feature_image)
                                 <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="{{ asset('storage/'.$i->feature_thumb) }}" class="w-100 h-100 object-fit-cover fade-in-on-load lazy-load" alt="{{ $i->name }}">
-                            @else
-                                <i class="fas fa-hamburger fa-2x"></i>
                             @endif
                             @if($i->mrp && $i->mrp > $i->price)
                                 <span class="food-badge"><i class="fas fa-bolt"></i>{{ round((($i->mrp - $i->price) / $i->mrp) * 100) }}% OFF</span>
@@ -472,6 +470,8 @@
             </div>
         </section>
     </main>
+
+    @include('partials.item-art')
 
     <!-- Cart Bar -->
     <div class="cart-float" id="cart-float" data-bs-toggle="modal" data-bs-target="#checkoutModal" style="display: none;">
@@ -1359,6 +1359,40 @@
             location.reload(); // Refresh to clear state
         }
 
+        // Restro loaders and placeholders: the one the cafe chose, or a random one per box, never the same twice in a row
+        function artPicker(templateId, chosen) {
+            const all = [...document.getElementById(templateId).content.children];
+            const picked = all.filter(art => art.dataset.art === chosen);
+            const options = picked.length ? picked : all;
+            let last = -1;
+            return () => {
+                let n;
+                do { n = Math.floor(Math.random() * options.length); } while (options.length > 1 && n === last);
+                last = n;
+                return options[n].cloneNode(true);
+            };
+        }
+        const nextLoader = artPicker('item-loaders', @json($tenant_info->item_loader ?? 'random'));
+        const nextPlaceholder = artPicker('item-placeholders', @json($tenant_info->item_placeholder ?? 'random'));
+        document.querySelectorAll('.food-img.skeleton').forEach(box => box.prepend(nextLoader()));
+        document.querySelectorAll('.food-img.no-photo').forEach(box => box.prepend(nextPlaceholder()));
+        function startItemLoader(image) {
+            const loader = image.parentElement.querySelector('.item-loader');
+            if (loader) loader.classList.add('run');
+        }
+        function finishItemLoader(image) {
+            const loader = image.parentElement.querySelector('.item-loader');
+            image.parentElement.classList.remove('skeleton');
+            if (loader) setTimeout(() => loader.remove(), 400);
+        }
+        function failItemLoader(image) {
+            const box = image.parentElement;
+            finishItemLoader(image);
+            box.classList.add('no-photo');
+            box.prepend(nextPlaceholder());
+            image.remove();
+        }
+
         // Lazy Load Images on Scroll
         document.addEventListener("DOMContentLoaded", function() {
             const lazyImages = document.querySelectorAll('img.lazy-load');
@@ -1369,11 +1403,12 @@
                             const image = entry.target;
                             image.onload = () => {
                                 image.classList.add('loaded');
-                                image.parentElement.classList.remove('skeleton');
+                                finishItemLoader(image);
                             };
                             image.onerror = () => {
-                                image.parentElement.classList.remove('skeleton');
+                                failItemLoader(image);
                             };
+                            startItemLoader(image);
                             image.src = image.dataset.src;
                             imageObserver.unobserve(image);
                         }
@@ -1387,8 +1422,10 @@
                 lazyImages.forEach(image => {
                     image.onload = () => {
                         image.classList.add('loaded');
-                        image.parentElement.classList.remove('skeleton');
+                        finishItemLoader(image);
                     };
+                    image.onerror = () => failItemLoader(image);
+                    startItemLoader(image);
                     image.src = image.dataset.src;
                 });
             }

@@ -12,8 +12,8 @@ class AdminController extends Controller {
             return redirect()->route('super-admin.tenants.index');
         }
 
-        // Roles without dashboard access (e.g. Kitchen) land on their own first page.
-        if (! $request->user()->can('dashboard.view')) {
+        // Roles without dashboard access (e.g. Kitchen), and cafes without this menu, land on their own first page.
+        if (! $request->user()->can('dashboard.view') || ! \App\Models\Tenant::menuOpen('dashboard')) {
             return redirect()->route(\App\Authorization\Permissions::landingRouteFor($request->user()));
         }
 
@@ -104,8 +104,4 @@ class AdminController extends Controller {
         return view("admin.dashboard", compact("todaySales", "totalOrders", "totalRevenue", "totalCustomers", "topItems", "dailySales", "range", "tab"));
     }
 
-    public function logs() {
-        $logs = \App\Models\ActivityLog::with(['user' => fn($q) => $q->withTrashed()])->orderBy('id', 'desc')->paginate(50);
-        return view("admin.logs.index", compact("logs"));
-    }
 }

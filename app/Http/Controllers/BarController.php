@@ -69,8 +69,10 @@ class BarController extends Controller
 
         DB::beginTransaction();
         try {
-            // Deduct stock
-            $ingredient->decrement('stock_quantity', $qtyDeduct);
+            // Deduct stock, recorded in the ingredient history as wastage
+            $notes = $validated['notes'] ?? null;
+            $note = trim($validated['type'].($notes ? ': '.$notes : ''));
+            app(\App\Services\Inventory\StockLedger::class)->wastage($ingredient, $qtyDeduct, $note);
 
             // Log Wastage
             BarWastage::create([
@@ -80,7 +82,7 @@ class BarController extends Controller
                 'quantity' => $qtyDeduct,
                 'volume_ml' => $volumeMl,
                 'logged_by' => auth()->id(),
-                'notes' => $validated['notes'],
+                'notes' => $validated['notes'] ?? null,
             ]);
 
             DB::commit();

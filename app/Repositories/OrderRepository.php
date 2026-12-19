@@ -127,7 +127,8 @@ class OrderRepository extends BaseRepository
                     "item_variant_id" => $line["variant"]?->id,
                     "price" => $line["price"],
                     "quantity" => $line["quantity"],
-                    "total" => $line["total"]
+                    "total" => $line["total"],
+                    "station" => $item->station ?: "kitchen", // as made at the time of the order
                 ]);
 
                 foreach ($line["add_ons"] as $addOn) {

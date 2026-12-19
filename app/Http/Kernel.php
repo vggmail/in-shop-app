@@ -81,7 +81,9 @@ class Kernel extends HttpKernel
     protected $middlewareAliases = [
         'admin' => \App\Http\Middleware\EnsureUserIsAdmin::class,
         'super.admin' => \App\Http\Middleware\EnsureUserIsSuperAdmin::class,
+        'menu' => \App\Http\Middleware\EnsureMenuEnabled::class,
         'host' => \App\Http\Middleware\RestrictToHost::class,
+        'signup.link' => \App\Http\Middleware\EnsureSignupLink::class,
         'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
         'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
         'auth' => \App\Http\Middleware\Authenticate::class,

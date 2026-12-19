@@ -14,6 +14,8 @@
 @endsection
 
 @section("content")
+@include('admin.inventory.partials.low-stock')
+@include('admin.reports.partials.live')
 
 <div class="d-flex flex-column flex-md-row justify-content-between mb-4 mt-2 no-print gap-3 gap-md-0">
     <div class="d-flex align-items-center">

@@ -101,23 +101,7 @@
                         </div>
 
                         @php
-                            $allMenus = [
-                                'dashboard'     => ['label' => 'Dashboard',         'icon' => 'fa-home',               'desc' => 'Main dashboard & analytics'],
-                                'pos'           => ['label' => 'POS Screen',        'icon' => 'fa-cash-register',      'desc' => 'Point of sale terminal'],
-                                'express_pos'   => ['label' => 'Express POS',       'icon' => 'fa-bolt',               'desc' => 'Quick-order express POS'],
-                                'table_view'    => ['label' => 'Table View',        'icon' => 'fa-th-large',           'desc' => 'Floor & table layout'],
-                                'kds'           => ['label' => 'Kitchen Display',   'icon' => 'fa-fire-alt',           'desc' => 'Live kitchen order screen'],
-                                'cds'           => ['label' => 'Counter Display',   'icon' => 'fa-desktop',            'desc' => 'Customer counter screen'],
-                                'catalog'       => ['label' => 'Catalog',           'icon' => 'fa-list',               'desc' => 'Menu items & categories'],
-                                'orders'        => ['label' => 'Orders',            'icon' => 'fa-shopping-cart',      'desc' => 'View & manage orders'],
-                                'relationships' => ['label' => 'Relationships',     'icon' => 'fa-user-friends',       'desc' => 'Customers & coupons'],
-                                'inventory'     => ['label' => 'Inventory',         'icon' => 'fa-boxes',              'desc' => 'Ingredients & recipes'],
-                                'bar'           => ['label' => 'Bar Console',       'icon' => 'fa-glass-martini-alt',  'desc' => 'Bar wastage & excise'],
-                                'shifts'        => ['label' => 'Shift History',     'icon' => 'fa-history',            'desc' => 'Open/close shift records'],
-                                'financials'    => ['label' => 'Financials',        'icon' => 'fa-file-invoice-dollar','desc' => 'Expenses, payments, reports'],
-                            ];
-                            // null = all enabled; otherwise check per key
-                            $savedMenus = $tenant->enabled_menus; // null or array
+                            $allMenus = \App\Models\Tenant::MENUS;
                         @endphp
 
                         <div class="mb-4">
@@ -128,7 +112,7 @@
                                 <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
                                     <div>
                                         <div class="fw-bold text-dark small">Control which menu items this store admin can access</div>
-                                        <div class="text-muted fs-xs">System Settings is always visible. Uncheck to hide from the store's sidebar.</div>
+                                        <div class="text-muted fs-xs">Uncheck a menu to close it for this store: it leaves the sidebar and its pages do not open. You still see every menu.</div>
                                     </div>
                                     <div class="d-flex gap-2">
                                         <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3" onclick="toggleAllMenus(true)">
@@ -139,10 +123,11 @@
                                         </button>
                                     </div>
                                 </div>
+                                <input type="hidden" name="menus_shown" value="1">
                                 <div class="row g-2">
                                     @foreach($allMenus as $key => $menu)
                                     @php
-                                        $isChecked = is_null($savedMenus) || in_array($key, $savedMenus);
+                                        $isChecked = $tenant->isMenuEnabled($key);
                                     @endphp
                                     <div class="col-md-6">
                                         <label class="d-flex align-items-center gap-3 p-2 rounded-3 border bg-white menu-perm-item {{ $isChecked ? 'border-success border-opacity-50' : 'border-secondary border-opacity-25' }}" style="cursor:pointer; transition: all 0.2s;">

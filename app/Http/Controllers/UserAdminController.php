@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use Illuminate\Http\Request;
+use App\Models\ActivityLog;
 use App\Models\User;
 use App\Models\Role;
 use Illuminate\Support\Facades\Hash;
@@ -67,17 +68,20 @@ class UserAdminController extends Controller {
                 'role_id' => $request->role_id,
                 'phone' => $request->phone
             ]);
-            
+            ActivityLog::record('restored', 'User', $user->id, $user->name, ['role' => ['old' => null, 'new' => $selectedRole->name]]);
+
             return redirect()->back()->with("success", "Previously deleted staff account (" . $request->email . ") has been restored.");
         }
 
-        User::create([
+        $user = User::create([
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
             'role_id' => $request->role_id,
             'phone' => $request->phone
         ]);
+
+        ActivityLog::record('created', 'User', $user->id, $user->name, ['role' => ['old' => null, 'new' => $selectedRole->name]]);
 
         return redirect()->back()->with("success", "User added successfully");
     }
@@ -106,9 +110,21 @@ class UserAdminController extends Controller {
         if($request->password) {
             $user->password = Hash::make($request->password);
         }
+        $oldRole = Role::find($user->role_id)?->name;
         $user->role_id = $request->role_id;
         $user->phone = $request->phone;
+
+        $changes = ActivityLog::changesOf($user); // never the password itself
+        if ($oldRole !== $selectedRole->name) {
+            $changes['role'] = ['old' => $oldRole, 'new' => $selectedRole->name];
+        }
+        if ($request->password) {
+            $changes['sign_in'] = ['old' => null, 'new' => 'New password set'];
+        }
         $user->save();
+        if ($changes) {
+            ActivityLog::record('updated', 'User', $user->id, $user->name, $changes);
+        }
 
         return redirect()->back()->with("success", "User updated successfully");
     }
@@ -123,6 +139,7 @@ class UserAdminController extends Controller {
 
         $isSelf = ($id == auth()->id());
         
+        ActivityLog::record('deleted', 'User', $user->id, $user->name);
         User::destroy($id);
         
         if ($isSelf) {

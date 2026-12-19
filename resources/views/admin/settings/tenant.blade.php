@@ -1,5 +1,22 @@
 @extends("layouts.admin")
 
+@section("styles")
+    <style>
+        @include('partials.item-art-css')
+
+        .look-card { --brand: #D4145A; --brand-600: #B30F4B; --brand-50: #FDEEF3; --brand-rgb: 212, 20, 90; display: block; cursor: pointer; border: 2px solid var(--bs-border-color); border-radius: 16px; padding: 8px; height: 100%; transition: border-color .15s; }
+        .look-card:hover { border-color: rgba(var(--brand-rgb), .4); }
+        .btn-check:checked + .look-card { border-color: var(--brand); }
+        .btn-check:focus-visible + .look-card { outline: 3px solid rgba(var(--brand-rgb), .4); outline-offset: 2px; }
+        .look-art { display: flex; align-items: center; justify-content: center; position: relative; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--brand-50); }
+        .look-art .item-loader { opacity: 1; }
+        .look-art[data-art="random"] svg { position: static; width: 33.33%; height: auto; padding: 2px; }
+        .look-name { display: block; text-align: center; font-weight: 600; font-size: var(--fs-sm); padding: 8px 4px 2px; }
+        .look-name i { display: none; color: var(--brand); }
+        .btn-check:checked + .look-card .look-name i { display: inline; }
+    </style>
+@endsection
+
 @section("content")
     <div class="container-fluid py-4">
         <div class="row align-items-center mb-4">
@@ -206,6 +223,32 @@
                         </div>
                     </div>
 
+                    <h5 class="fw-bold mb-4 text-primary border-bottom pb-2 mt-5"><i class="fas fa-palette me-2"></i>
+                        Home Page Look</h5>
+                    <p class="text-muted small mb-4">Choose what customers see on your menu items. With Random, items get a mix of all three.</p>
+
+                    @foreach([
+                        ['item_loader', 'WHILE A PHOTO IS LOADING', \App\Models\Tenant::ITEM_LOADERS, 'item-loaders'],
+                        ['item_placeholder', 'WHEN AN ITEM HAS NO PHOTO', \App\Models\Tenant::ITEM_PLACEHOLDERS, 'item-placeholders'],
+                    ] as [$field, $title, $choices, $template])
+                        @php $chosen = old($field, $tenant->$field ?: 'random'); @endphp
+                        <fieldset class="mb-4">
+                            <legend class="form-label small fw-bold text-muted">{{ $title }}</legend>
+                            <div class="row g-3">
+                                @foreach(['random' => 'Random'] + $choices as $key => $label)
+                                    <div class="col-6 col-lg-3">
+                                        <input type="radio" class="btn-check" name="{{ $field }}" id="{{ $field }}_{{ $key }}" value="{{ $key }}" {{ $chosen === $key ? 'checked' : '' }}>
+                                        <label class="look-card" for="{{ $field }}_{{ $key }}">
+                                            <span class="look-art" data-template="{{ $template }}" data-art="{{ $key }}"></span>
+                                            <span class="look-name"><i class="fas fa-check-circle me-1"></i>{{ $label }}</span>
+                                        </label>
+                                    </div>
+                                @endforeach
+                            </div>
+                            @error($field)<small class="text-danger">{{ $message }}</small>@enderror
+                        </fieldset>
+                    @endforeach
+
                     <h5 class="fw-bold mb-4 text-primary border-bottom pb-2 mt-5"><i class="fas fa-ticket-alt me-2"></i>
                         Token Management</h5>
                     <p class="text-muted small mb-4">Configure how token numbers are assigned to new orders.</p>
@@ -259,7 +302,7 @@
                                 </div>
                                 <div class="small text-danger mt-2"><i class="fas fa-info-circle me-1"></i> Note: Section names are configured by the Super Admin. You can only adjust the table ranges.</div>
                                 @can('tables.manage')
-                                    <div class="small text-muted mt-2">Table names, seats, single tables and QR codes: <a href="{{ route('tables.manage') }}">Tables &amp; QR Codes</a>.</div>
+                                    @menu('tables')<div class="small text-muted mt-2">Table names, seats, single tables and QR codes: <a href="{{ route('tables.manage') }}">Tables &amp; QR Codes</a>.</div>@endmenu
                                 @endcan
                             </div>
                         </div>
@@ -279,7 +322,18 @@
 @endsection
 
 @section("scripts")
+    @include('partials.item-art')
     <script>
+        // Draw the home page pictures in their choice cards; Random shows all of them
+        document.querySelectorAll('.look-art').forEach(box => {
+            for (const art of document.getElementById(box.dataset.template).content.children) {
+                if (box.dataset.art !== 'random' && box.dataset.art !== art.dataset.art) continue;
+                const copy = art.cloneNode(true);
+                copy.classList.add('run');
+                box.append(copy);
+            }
+        });
+
         document.getElementById('logo').addEventListener('change', function (e) {
             if (e.target.files && e.target.files[0]) {
                 let reader = new FileReader();

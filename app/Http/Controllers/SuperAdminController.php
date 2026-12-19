@@ -128,8 +128,8 @@ class SuperAdminController extends Controller
         $data['disable_home_page'] = $request->has('disable_home_page');
 
         // Save menu permissions — null means all menus on (backward-compatible)
-        $submitted = $request->input('enabled_menus', []);
-        $data['enabled_menus'] = empty($submitted) ? null : array_values($submitted);
+        $submitted = (array) $request->input('enabled_menus', []);
+        $data['enabled_menus'] = empty($submitted) && ! $request->has('menus_shown') ? null : Tenant::menusFromForm($submitted);
 
         if ($request->has('floor_plans')) {
             $val = $request->floor_plans;
@@ -206,7 +206,8 @@ class SuperAdminController extends Controller
             if ($current !== null && $value === strtolower($current)) {
                 return;
             }
-            if (app(\App\Tenancy\HostResolver::class)->isReserved($value)) {
+            $hosts = app(\App\Tenancy\HostResolver::class);
+            if ($hosts->isReserved($value) && $value !== $hosts->demoSubdomain()) {
                 $fail("The subdomain '$value' is reserved for the platform. Please choose another.");
             }
         };

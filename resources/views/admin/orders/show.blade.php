@@ -174,6 +174,29 @@
         </table>
     </div>
 
+@if($canEditItems)
+    <div class="card p-4 shadow border-0 mt-4" id="staff-items">
+        <h5 class="fw-bold mb-2"><i class="fas fa-pen text-muted me-2"></i>Change items</h5>
+        <p class="small text-muted mb-3">Quantity 0 removes an item. The stock, the bill and the history change with it. Only what is added has to be in stock. A paid order cannot be changed: cancel it and make a new one.</p>
+        <form action="{{ route('orders.items', $order->id) }}" method="POST">
+            @csrf
+            <table class="table align-middle mb-3">
+                <tbody>
+                @foreach($order->items as $item)
+                    <tr>
+                        <td>{{ $item->display_name }} {{ $item->display_variant ? '- '.$item->display_variant : '' }}</td>
+                        <td class="text-end" style="width: 140px;">
+                            <input type="number" min="0" max="999" name="items[{{ $item->id }}]" value="{{ $item->quantity }}" class="form-control form-control-sm text-center" aria-label="Quantity of {{ $item->display_name }}">
+                        </td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+            <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">Save items</button>
+        </form>
+    </div>
+@endif
+
 @include('admin.orders.partials.history')
 
 @if(!in_array($order->status, ['Cancelled', 'Completed']) && auth()->user()->can('orders.cancel'))

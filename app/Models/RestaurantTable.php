@@ -21,6 +21,11 @@ class RestaurantTable extends Model
 
     protected $hidden = ['qr_token'];
 
+    public function activityName(): ?string
+    {
+        return $this->label;
+    }
+
     protected $casts = ['seats' => 'integer', 'is_active' => 'boolean', 'reserved_at' => 'datetime'];
 
     protected static function booted(): void

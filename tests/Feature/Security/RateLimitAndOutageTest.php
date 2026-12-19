@@ -38,6 +38,7 @@ class RateLimitAndOutageTest extends TestCase
             'tenancy.central_host' => 'posapp.localhost',
             'tenancy.admin_host' => 'admin.localhost',
         ]);
+        $this->withSession(['signup_link_until' => now()->addDay()->timestamp]);
     }
 
     public function test_signup_otp_mail_is_limited_per_email(): void

@@ -2,6 +2,15 @@
 
 @section('content')
 
+{{-- Stations: the kitchen and the bar each see (and finish) only their own lines --}}
+<div class="kds-filters">
+    <a class="kds-filter-btn {{ $station === null ? 'active' : '' }}" href="{{ route('kds.index') }}"><i class="fas fa-layer-group me-1"></i> All stations</a>
+    <a class="kds-filter-btn {{ $station === 'kitchen' ? 'active' : '' }}" href="{{ route('kds.index', ['station' => 'kitchen']) }}"><i class="fas fa-fire me-1"></i> Kitchen</a>
+    <a class="kds-filter-btn {{ $station === 'bar' ? 'active' : '' }}" href="{{ route('kds.index', ['station' => 'bar']) }}"><i class="fas fa-glass-martini-alt me-1"></i> Bar</a>
+    <a class="kds-filter-btn ms-auto" href="{{ route('kds.history') }}"><i class="fas fa-history me-1"></i> History</a>
+    <button type="button" class="kds-filter-btn" id="kds-alerts" onclick="enableAlerts()" title="Show a notice when a new order comes in while this tab is in the background"><i class="fas fa-bell me-1"></i> Alerts</button>
+</div>
+
 {{-- Filter Tabs --}}
 <div class="kds-filters">
     <button class="kds-filter-btn active" onclick="filterKDS('all', this)">
@@ -36,6 +45,8 @@
 <script>
     const CSRF = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
     let currentFilter = 'all';
+    const STATION = @json($station);
+    const STATION_LABEL = @json($station ? \App\Models\Item::STATIONS[$station] : null);
     let knownOrderIds = new Set();
     const dismissedIds = new Set();
 
@@ -48,9 +59,19 @@
     }
 
     function updateCounters(data) {
+        const base = document.title.replace(/^\(\d+\) /, '');
+        document.title = (data.new_count ? '(' + data.new_count + ') ' : '') + base; // visible on a background tab
         document.getElementById('kds-preparing-count').textContent = data.preparing_count;
         document.getElementById('kds-ready-count').textContent     = data.ready_count;
         document.getElementById('kds-new-count').textContent       = data.new_count ? '(' + data.new_count + ')' : '';
+    }
+
+    // What this card's button does. Kitchen and bar finish their own lines; the order is Ready when both did.
+    function stationStep(o) {
+        if (o.status === 'Pending' || o.status === 'Accepted') return { to: 'Preparing', icon: 'fa-fire', text: 'Start Cooking', color: '#f97316,#ea580c' };
+        if (o.status === 'Preparing' && !o.station_done) return { to: 'Ready', icon: 'fa-check', text: 'Mark ' + STATION_LABEL + ' Done', color: '#22c55e,#16a34a' };
+        if (o.status === 'Preparing') return { to: null, icon: 'fa-hourglass-half', text: 'Done · waiting for the other station', color: '#94a3b8,#64748b' };
+        return { to: null, icon: 'fa-check', text: 'Done', color: '#94a3b8,#64748b' };
     }
 
     // Mark order status via AJAX
@@ -65,7 +86,7 @@
                 'X-CSRF-TOKEN': CSRF,
                 'Accept': 'application/json'
             },
-            body: JSON.stringify({ status: newStatus })
+            body: JSON.stringify({ status: newStatus, station: STATION })
         })
         .then(r => r.json())
         .then(data => {
@@ -169,7 +190,7 @@
                 if (empty) empty.remove();
                 // First the oldest; an order that comes in while the screen is open jumps to the front
                 board.insertAdjacentHTML(firstTime ? 'beforeend' : 'afterbegin', renderOrderCard(order, !firstTime));
-                if (isNews) playChime('new');
+                if (isNews) { playChime('new'); notifyNew(order); }
             }
         });
 
@@ -178,7 +199,18 @@
         applyFilter(currentFilter);
     }
     syncKDS(@json($board), true);
-    const kdsFeed = AppRealtime.subscribe('kds', { url: @json(route('kds.poll', [], false)), onData: syncKDS });
+    const kdsFeed = AppRealtime.subscribe('kds', { url: @json(route('kds.poll', $station ? ['station' => $station] : [], false)), onData: syncKDS });
+
+    // Alerts: a sound always; a desktop notice too when this tab is in the background and the browser allows it
+    function enableAlerts() {
+        if (!('Notification' in window)) return alert('This browser cannot show notifications.');
+        Notification.requestPermission().then(p => document.getElementById('kds-alerts').classList.toggle('active', p === 'granted'));
+    }
+    function notifyNew(order) {
+        if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+            new Notification('New order', { body: 'Token #' + (order.token_number || 'N/A') + ' · ' + (order.order_type === 'Home Delivery' ? 'Delivery' : order.order_type) + (STATION_LABEL ? ' · ' + STATION_LABEL : '') });
+        }
+    }
 
     // Live wait timers
     function updateTimers() {
@@ -226,10 +258,10 @@
                        : (o.source === 'Online' ? 'badge-online' : 'badge-dinein'));
 
         let itemsHtml = (o.items || []).map(item => `
-            <div class="kds-item">
+            <div class="kds-item" style="${item.done ? 'opacity:.45;' : ''}">
                 <div class="item-qty">${esc(item.quantity)}</div>
                 <div class="item-info">
-                    <div class="item-name">${esc(item.name)}${item.variant ? ' · <span style="color:var(--app-text-4);">' + esc(item.variant) + '</span>' : ''}</div>
+                    <div class="item-name">${esc(item.name)}${item.variant ? ' · <span style="color:var(--app-text-4);">' + esc(item.variant) + '</span>' : ''}${!STATION ? ' <span style="font-size:var(--fs-xs); color:var(--app-text-4); font-weight:600;">· ' + esc(item.station_label) + (item.done ? ' ✓' : '') + '</span>' : ''}</div>
                     ${item.extras ? '<div class="item-extras"><i class="fas fa-plus-circle me-1"></i>' + esc(item.extras) + '</div>' : ''}
                 </div>
             </div>`).join('');
@@ -241,10 +273,12 @@
         // The customer may still change or cancel it; starting to cook ends that
         const waitHtml = isNewOrder && o.seconds_left > 0 ? `<div class="kds-edit-timer" data-until="${Date.now() + o.seconds_left * 1000}" style="padding:0 16px 10px; font-size:var(--fs-xs); color:var(--app-text-4);"></div>` : '';
 
-        const step = nextStep(o.status, o.order_type);
-        const actionBtn = `<button class="btn-kds-ready" style="background:linear-gradient(135deg,${step.color});" onclick="markKDSStatus(${id}, '${step.to}', this)">
+        const step = STATION ? stationStep(o) : nextStep(o.status, o.order_type);
+        const actionBtn = step.to
+            ? `<button class="btn-kds-ready" style="background:linear-gradient(135deg,${step.color});" onclick="markKDSStatus(${id}, '${step.to}', this)">
                     <i class="fas ${step.icon}"></i> ${step.text}
-               </button>`;
+               </button>`
+            : `<button class="btn-kds-ready" disabled style="background:linear-gradient(135deg,${step.color}); opacity:.85;"><i class="fas ${step.icon}"></i> ${step.text}</button>`;
         const stateHtml = isReady ? '<div style="font-size:var(--fs-xs); color:#22c55e; font-weight:700; margin-top:4px;"><i class="fas fa-check-circle me-1"></i>READY</div>'
                         : (isNewOrder ? '<div style="font-size:var(--fs-xs); color:#f97316; font-weight:700; margin-top:4px;"><i class="fas fa-bell me-1"></i>NEW</div>' : '');
 

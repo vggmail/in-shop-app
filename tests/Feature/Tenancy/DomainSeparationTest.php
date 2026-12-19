@@ -35,6 +35,11 @@ class DomainSeparationTest extends TestCase
         $this->cafe = $this->createTenant('cafea');
     }
 
+    private function signupPath(int $days = 1): string
+    {
+        return '/store-signup/'.app(\App\Tenancy\SignupLink::class)->token(now()->addDays($days)->timestamp);
+    }
+
     /** A user in the central database: the one the admin host logs in against. */
     private function centralUser(string $role): User
     {
@@ -80,7 +85,7 @@ class DomainSeparationTest extends TestCase
 
     public function test_signup_does_not_exist_on_a_cafe_host(): void
     {
-        $this->get($this->tenantUrl($this->cafe, '/signup'))->assertNotFound();
+        $this->get($this->tenantUrl($this->cafe, $this->signupPath()))->assertNotFound();
         $this->post($this->tenantUrl($this->cafe, '/auth/signup/send-otp'))->assertNotFound();
     }
 
@@ -96,13 +101,44 @@ class DomainSeparationTest extends TestCase
 
     public function test_central_host_serves_signup_only(): void
     {
-        $this->get(self::CENTRAL.'/')->assertRedirect(route('central.signup'));
-        $this->get(self::CENTRAL.'/signup')->assertOk();
+        $this->get(self::CENTRAL.$this->signupPath())->assertOk();
+
+        $this->get(self::CENTRAL.'/')->assertNotFound();
 
         $this->get(self::CENTRAL.'/login')->assertNotFound();
         $this->get(self::CENTRAL.'/cp/dashboard')->assertNotFound();
         $this->get(self::CENTRAL.'/customer/orders')->assertNotFound();
         $this->get(self::CENTRAL.'/view-logs')->assertNotFound();
+    }
+
+    public function test_signup_needs_a_valid_link(): void
+    {
+        foreach (['/signup', '/store-signup', '/store-signup/abc', '/store-signup/-', $this->signupPath().'0'] as $path) {
+            $this->get(self::CENTRAL.$path)->assertNotFound();
+        }
+        // A later end time with the old signature
+        $later = base_convert((string) now()->addYear()->timestamp, 10, 36);
+        $this->get(self::CENTRAL.'/store-signup/'.$later.strstr($this->signupPath(), '-', false))->assertNotFound();
+
+        $this->get(self::CENTRAL.$this->signupPath(-1))->assertForbidden()->assertSee('expired');
+
+        foreach (['send-otp', 'verify-otp', 'register'] as $step) {
+            $this->postJson(self::CENTRAL.'/auth/signup/'.$step, ['email' => 'a@x.test'])->assertForbidden();
+        }
+
+        // After the page the steps work, until the link ends
+        $this->get(self::CENTRAL.$this->signupPath())->assertOk();
+        $this->postJson(self::CENTRAL.'/auth/signup/register')->assertStatus(422);
+        $this->travel(2)->days();
+        $this->postJson(self::CENTRAL.'/auth/signup/register')->assertForbidden();
+    }
+
+    public function test_the_super_admin_finds_a_working_signup_link(): void
+    {
+        $page = $this->actingAs($this->centralUser('Super Admin'))->get(self::ADMIN.'/cp/super-admin/tenants')->assertOk();
+
+        $this->assertSame(1, preg_match('#http://posapp\.localhost/store-signup/[a-z0-9-]+#', $page->getContent(), $link));
+        $this->get($link[0])->assertOk()->assertSee('signupForm');
     }
 
     // ---- Admin host --------------------------------------------------------
@@ -132,7 +168,7 @@ class DomainSeparationTest extends TestCase
         foreach (['/cp/pos', '/cp/orders', '/cp/items', '/cp/settings', '/cp/users'] as $path) {
             $this->actingAs($superAdmin)->get(self::ADMIN.$path)->assertNotFound();
         }
-        $this->get(self::ADMIN.'/signup')->assertNotFound();
+        $this->get(self::ADMIN.$this->signupPath())->assertNotFound();
         $this->get(self::ADMIN.'/customer/orders')->assertNotFound();
     }
 
@@ -176,6 +212,89 @@ class DomainSeparationTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertSame('Renamed Cafe', $this->cafe->fresh()->name);
+    }
+
+    // ---- Demo cafe on the signup host --------------------------------------
+
+    private function demoOnCentral(): void
+    {
+        config(['tenancy.central_host' => 'cafea.localhost', 'tenancy.demo_on_central' => true]);
+    }
+
+    public function test_the_signup_host_can_also_be_the_demo_cafe(): void
+    {
+        $this->demoOnCentral();
+        $this->cafe->update(['disable_home_page' => true]);
+        $user = $this->cafeUser('Admin');
+
+        $this->get('http://cafea.localhost'.$this->signupPath())->assertOk()->assertSee('signupForm');
+        $this->get('http://cafea.localhost/')->assertRedirect('/cp/dashboard');
+        $this->get('http://cafea.localhost/cp/dashboard')->assertRedirect(route('login'));
+        $this->get('http://cafea.localhost/login')->assertOk();
+        $this->post('http://cafea.localhost/login', ['email' => $user->email, 'password' => 'password'])
+            ->assertRedirect('/cp/dashboard');
+        $this->get('http://cafea.localhost/cp/dashboard')->assertOk();
+        $this->get('http://cafea.localhost/cp/super-admin/tenants')->assertNotFound();
+
+        $this->get(self::ADMIN.$this->signupPath())->assertNotFound();
+    }
+
+    public function test_signup_on_the_demo_host_works_on_the_central_database(): void
+    {
+        $this->demoOnCentral();
+        \Illuminate\Support\Facades\Mail::fake();
+
+        $this->get('http://cafea.localhost'.$this->signupPath())->assertOk();
+        $this->postJson('http://cafea.localhost/auth/signup/send-otp', ['email' => 'new@owner.test'])->assertOk();
+
+        $this->assertSame(1, \App\Models\EmailLog::on('mysql')->where('recipient', 'new@owner.test')->count());
+        $this->actingAsTenant($this->cafe);
+        $this->assertSame(0, \App\Models\EmailLog::where('recipient', 'new@owner.test')->count(), 'demo users must not see who signs up');
+    }
+
+    public function test_without_an_open_demo_cafe_the_host_is_only_the_signup(): void
+    {
+        $this->demoOnCentral();
+
+        foreach ([['is_active' => false], ['is_active' => true, 'expires_at' => now()->subDay()]] as $closed) {
+            $this->cafe->update($closed);
+            $this->get('http://cafea.localhost/')->assertNotFound();
+            $this->get('http://cafea.localhost'.$this->signupPath())->assertOk();
+            $this->get('http://cafea.localhost/login')->assertNotFound();
+        }
+    }
+
+    public function test_only_the_super_admin_can_use_the_demo_name(): void
+    {
+        config(['tenancy.central_host' => 'retailapp.localhost']);
+        $superAdmin = $this->centralUser('Super Admin');
+        $create = fn () => $this->actingAs($superAdmin)
+            ->from(self::ADMIN.'/cp/super-admin/tenants/create')
+            ->post(self::ADMIN.'/cp/super-admin/tenants', ['name' => 'Demo', 'subdomain' => 'retailapp']); // no e-mail: creates nothing
+
+        $create()->assertSessionHasErrors(['subdomain', 'email']);
+
+        config(['tenancy.demo_on_central' => true]);
+        $create()->assertSessionHasErrors('email')->assertSessionDoesntHaveErrors('subdomain');
+        $this->assertTrue(app(\App\Tenancy\HostResolver::class)->isReserved('retailapp'), 'the public signup may not take it');
+    }
+
+    public function test_a_cafe_login_is_worth_nothing_on_another_host(): void
+    {
+        $superAdmin = $this->centralUser('Super Admin');
+        $user = $this->cafeUser('Admin');
+        // Same id in both databases, as with the first user of every cafe
+        User::where('id', $user->id)->update(['id' => $superAdmin->id]);
+
+        $this->post($this->tenantUrl($this->cafe, '/login'), ['email' => $user->email, 'password' => 'password'])
+            ->assertRedirect('/cp/dashboard');
+        $session = session()->getId();
+
+        // The visitor copies the cookie of the cafe to the Super Admin host
+        $this->app['auth']->forgetGuards();
+        $this->withCookie(config('session.cookie'), $session)
+            ->get(self::ADMIN.'/cp/super-admin/tenants')
+            ->assertRedirect(route('login'));
     }
 
     // ---- Other hosts -------------------------------------------------------

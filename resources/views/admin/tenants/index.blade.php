@@ -14,6 +14,23 @@
         </div>
     </div>
 
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body">
+            <label for="signupLink" class="fw-bold mb-1">Signup link for a new store</label>
+            <div class="input-group">
+                <input type="text" id="signupLink" class="form-control" value="{{ app(\App\Tenancy\SignupLink::class)->url() }}" readonly>
+                <button type="button" class="btn btn-primary" id="copySignupLink">Copy</button>
+            </div>
+            <small class="text-muted">Send it to the owner of the store. It works for {{ \App\Tenancy\SignupLink::DAYS }} days; without it nobody can open the signup.</small>
+        </div>
+    </div>
+    <script>
+        document.getElementById('copySignupLink').addEventListener('click', function () {
+            document.getElementById('signupLink').select();
+            this.textContent = document.execCommand('copy') ? 'Copied' : 'Press Ctrl+C';
+        });
+    </script>
+
     <div class="mb-4">
         <div class="btn-group p-1 bg-light rounded-pill">
             <a href="{{ route('super-admin.tenants.index', ['tab' => 'active']) }}" class="btn rounded-pill px-4 {{ $tab === 'active' ? 'btn-white shadow-sm fw-bold text-primary' : 'btn-link text-muted text-decoration-none' }}">

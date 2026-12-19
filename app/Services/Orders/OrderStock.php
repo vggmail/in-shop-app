@@ -2,15 +2,17 @@
 
 namespace App\Services\Orders;
 
+use App\Models\AddonIngredient;
 use App\Models\Ingredient;
 use App\Models\Item;
 use App\Models\ItemIngredient;
 use App\Models\Order;
 use App\Models\StockMovement;
+use App\Services\Inventory\StockLedger;
 use Illuminate\Support\Collection;
 
 /**
- * Stock used by an order. Every change is written down in stock_movements, so
+ * Stock used by an order: its items, their recipes and the recipes of its add-ons. Every change is written down in stock_movements, so
  * giving back (cancelled, not paid) or taking again (paid after all) always
  * follows from what is still out, and doing it twice changes nothing.
  *
@@ -80,6 +82,12 @@ class OrderStock
             // Ordered before movements were recorded: the stock did go out, only the note is missing
             foreach ($this->used($order) as $use) {
                 $movements->push($this->record($order, $use, self::SOLD));
+                // The opening stock was worked out without this order, so it was this much higher:
+                // the history of an ingredient must keep adding up to its stock on hand.
+                if ($use['ingredient_id']) {
+                    StockMovement::where('ingredient_id', $use['ingredient_id'])->where('reason', StockLedger::OPENING)
+                        ->orderBy('id')->limit(1)->decrement('quantity', $use['quantity']);
+                }
             }
         }
 
@@ -99,7 +107,7 @@ class OrderStock
     private function used(Order $order): array
     {
         $uses = [];
-        foreach ($order->items()->get() as $line) {
+        foreach ($order->items()->with('extras')->get() as $line) {
             if (! $line->item_id) {
                 continue;
             }
@@ -110,6 +118,17 @@ class OrderStock
                 ->get();
             foreach ($recipe as $part) {
                 $uses[] = ['item_id' => null, 'ingredient_id' => $part->ingredient_id, 'quantity' => -round($part->quantity * $line->quantity, 3)];
+            }
+
+            foreach ($line->extras as $addOn) {
+                $parts = match (true) {
+                    (bool) $addOn->item_extra_id => AddonIngredient::where('item_extra_id', $addOn->item_extra_id)->get(),
+                    (bool) $addOn->modifier_option_id => AddonIngredient::where('modifier_option_id', $addOn->modifier_option_id)->get(),
+                    default => [],
+                };
+                foreach ($parts as $part) {
+                    $uses[] = ['item_id' => null, 'ingredient_id' => $part->ingredient_id, 'quantity' => -round($part->quantity * $line->quantity, 3)];
+                }
             }
         }
 

@@ -163,8 +163,10 @@
         <div class="delivery-btns d-flex align-items-center">
             <a href="javascript:void(0)" onclick="location.reload()" class="text-muted me-3 text-decoration-none transition" title="Refresh"><i class="fas fa-sync-alt"></i></a>
             <a href="javascript:void(0)" onclick="toggleFullScreen()" class="text-muted me-3 text-decoration-none transition" id="fullscreenBtn" title="Fullscreen"><i class="fas fa-expand fa-lg"></i></a>
+            @menu('pos')
             <a href="{{ route('pos.index') }}?type=Delivery" class="btn"><i class="fas fa-motorcycle me-1"></i> Delivery</a>
             <a href="{{ route('pos.index') }}?type=Takeaway" class="btn"><i class="fas fa-walking me-1"></i> Take Away</a>
+            @endmenu
         </div>
     </div>
 
@@ -174,9 +176,9 @@
             @if($canReserve)
                 <button type="button" class="filter-btn" onclick="openReserve()"><i class="fas fa-calendar-check fa-sm"></i> Reservation</button>
             @endif
-            @can('tables.manage')
+            @if(auth()->user()->can('tables.manage') && \App\Models\Tenant::menuOpen('tables'))
                 <a class="filter-btn text-decoration-none" href="{{ route('tables.manage') }}" target="_blank"><i class="fas fa-qrcode fa-sm"></i> Contactless</a>
-            @endcan
+            @endif
         </div>
         <div class="status-legend d-none d-lg-flex">
             <div><span class="status-dot bg-light border"></span> Blank</div>

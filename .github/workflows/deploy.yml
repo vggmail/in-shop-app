@@ -1,0 +1,102 @@
+# master = staging: every push to master is tested, and only when all tests pass it goes to the server.
+# Pull requests to master are tested, never deployed. Setup and first run: docs/DEPLOY.md
+name: Test and deploy
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mariadb:
+        image: mariadb:10.6
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: 'yes'
+          MARIADB_DATABASE: inshop_test_central
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: ${{ vars.PHP_VERSION || '8.1' }}
+          extensions: gd, mbstring, pdo_mysql, zip, bcmath, intl
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install packages and build the assets
+        run: |
+          composer install --no-interaction --no-progress --prefer-dist
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Run every test
+        env:
+          DB_HOST: 127.0.0.1
+          DB_USERNAME: root
+          DB_PASSWORD: ''
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php -r '$db = new PDO("mysql:host=127.0.0.1", "root", ""); foreach (["cafea", "cafeb"] as $cafe) $db->exec("CREATE DATABASE IF NOT EXISTS inshop_test_$cafe");'
+          php artisan test
+
+      - name: Pack what the server does not build itself
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        run: |
+          composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader --no-scripts
+          tar -czf package.tar.gz vendor public/build
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        with:
+          name: package
+          path: package.tar.gz
+          retention-days: 3
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    concurrency: # one deploy at a time, and a running one is never cut off
+      group: deploy-staging
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+
+      - name: Send to the server and switch over
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          SERVER_PHP: ${{ vars.SERVER_PHP }}
+          CHECK_URLS: ${{ vars.CHECK_URLS }}
+        run: bash deploy/send.sh "$GITHUB_SHA" package.tar.gz

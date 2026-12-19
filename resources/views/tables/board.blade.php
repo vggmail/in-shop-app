@@ -7,7 +7,11 @@
             @foreach($tiles as $t)
                 @php $order = $t['orders']->last(); @endphp
                 <div class="table-box {{ $t['state'] }}">
-                    <a href="{{ route('pos.index', ['table' => $t['name']]) }}" class="table-link" title="New order for {{ $t['label'] }}">{{ $t['label'] }}</a>
+                    @menu('pos')
+                        <a href="{{ route('pos.index', ['table' => $t['name']]) }}" class="table-link" title="New order for {{ $t['label'] }}">{{ $t['label'] }}</a>
+                    @else
+                        <span class="table-link">{{ $t['label'] }}</span>
+                    @endmenu
                     @if($order)
                         @if($t['orders']->count() > 1)
                             <div class="table-token">{{ $t['orders']->count() }} orders</div>
@@ -19,7 +23,7 @@
                         @can('orders.view')
                             <div class="table-actions table-actions-always">
                                 <a href="{{ route('orders.invoice', $order->id) }}" target="_blank" title="Print Bill" aria-label="Print bill of {{ $t['label'] }}"><i class="fas fa-print"></i></a>
-                                <a href="{{ $t['orders']->count() > 1 && $t['table'] ? route('orders.index', ['table_id' => $t['table']->id]) : route('orders.show', $order->id) }}" title="View Details" aria-label="View orders of {{ $t['label'] }}"><i class="fas fa-eye"></i></a>
+                                <a href="{{ $t['orders']->count() > 1 && $t['table'] && \App\Models\Tenant::menuOpen('orders') ? route('orders.index', ['table_id' => $t['table']->id]) : route('orders.show', $order->id) }}" title="View Details" aria-label="View orders of {{ $t['label'] }}"><i class="fas fa-eye"></i></a>
                             </div>
                         @endcan
                     @elseif($t['state'] === 'reserved')
@@ -44,6 +48,6 @@
 @empty
     <div class="text-center text-muted py-5">
         <i class="fas fa-chair fa-3x opacity-25 mb-3 d-block"></i>
-        No tables yet. @can('tables.manage')<a href="{{ route('tables.manage') }}">Add your tables</a>@endcan
+        No tables yet. @if(auth()->user()->can('tables.manage') && \App\Models\Tenant::menuOpen('tables'))<a href="{{ route('tables.manage') }}">Add your tables</a>@endif
     </div>
 @endforelse

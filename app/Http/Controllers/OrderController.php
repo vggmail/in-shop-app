@@ -123,7 +123,9 @@ class OrderController extends Controller
         $order = $this->repo->find($id);
         $tenant = app()->bound('tenant') ? app('tenant') : \App\Models\Tenant::first();
         $order->load('events');
-        return view("admin.orders.show", compact("order", "tenant"));
+        $canEditItems = auth()->user()->can('orders.edit') && $order->payment_status === 'Pending' && in_array($order->status, \App\Services\Orders\OrderStatus::STAFF_EDITABLE, true);
+
+        return view("admin.orders.show", compact("order", "tenant", "canEditItems"));
     }
 
     public function printInvoice($id)
@@ -290,6 +292,31 @@ class OrderController extends Controller
         }
 
         return back()->with('success', isset($data['status']) ? "Order {$order->order_number}: {$order->status_label}" : 'Payment status updated.');
+    }
+
+    /** The counter changes quantities of an unpaid order (also after the customer's 60 seconds). */
+    public function updateItems(Request $request, $id, \App\Services\Orders\OrderEditor $editor)
+    {
+        $data = $request->validate([
+            'items' => 'required|array|min:1|max:200',
+            'items.*' => 'required|integer|min:0|max:'.\App\Services\Orders\OrderPricer::MAX_QUANTITY,
+        ]);
+        $order = Order::findOrFail($id);
+
+        try {
+            $changed = $editor->setQuantities($order, array_map('intval', $data['items']), function (Order $fresh) {
+                if ($fresh->payment_status === 'Paid') {
+                    throw new \App\Services\Orders\ChangeNotAllowed('This order is paid. Refund or cancel it, then make a new order.');
+                }
+                if (! in_array($fresh->status, OrderStatus::STAFF_EDITABLE, true)) {
+                    throw new \App\Services\Orders\ChangeNotAllowed('This order is '.strtolower($fresh->status).', so its items cannot be changed.');
+                }
+            });
+        } catch (\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with($changed ? 'success' : 'warning', $changed ? 'Items updated. The new total is ₹'.number_format($order->fresh()->grand_total, 2).'.' : 'Nothing was changed.');
     }
 
     public function cancelOrder(Request $request, $id, OrderCancellation $cancellation)

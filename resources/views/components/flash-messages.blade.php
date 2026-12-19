@@ -4,7 +4,7 @@
         Swal.fire({
             icon: 'success',
             title: 'Done!',
-            text: "{{ session('success') }}",
+            text: @json(session('success')),
             timer: 3000,
             showConfirmButton: false,
             showCloseButton: true,
@@ -22,7 +22,7 @@
         Swal.fire({
             icon: 'error',
             title: 'Oops!',
-            text: "{{ session('error') }}",
+            text: @json(session('error')),
             confirmButtonColor: '#ef4444',
             showCloseButton: true
         });
@@ -36,7 +36,7 @@
         Swal.fire({
             icon: 'warning',
             title: 'Wait!',
-            text: "{{ session('warning') }}",
+            text: @json(session('warning')),
             confirmButtonColor: '#f59e0b',
             showCloseButton: true
         });
@@ -50,11 +50,7 @@
         Swal.fire({
             icon: 'error',
             title: 'Check Form Errors',
-            html: `<ul style="text-align: left; font-size: 0.9rem;">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>`,
+            html: {{ Illuminate\Support\Js::from('<ul style="text-align: left; font-size: 0.9rem;">'.collect($errors->all())->map(fn ($error) => '<li>'.e($error).'</li>')->implode('').'</ul>') }},
             confirmButtonColor: '#ef4444',
             showCloseButton: true
         });

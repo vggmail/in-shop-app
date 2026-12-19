@@ -78,16 +78,10 @@
 
                         <div class="col-12">
                             <button class="btn btn-sm btn-link text-info p-0 fw-bold text-decoration-none" data-bs-toggle="collapse" data-bs-target="#debug-{{ $at->id }}">
-                                <i class="fas fa-bug me-1"></i> Debug JSON Data
+                                <i class="fas fa-bug me-1"></i> Details from PayU
                             </button>
                             <div class="collapse mt-3" id="debug-{{ $at->id }}">
                                 <div class="row">
-                                    @if($at->hash_string)
-                                    <div class="col-12 mb-2">
-                                        <label class="small text-muted fw-bold">Outgoing Hash String:</label>
-                                        <code class="d-block bg-light p-2 rounded small text-wrap" style="word-break: break-all;">{{ $at->hash_string }}</code>
-                                    </div>
-                                    @endif
                                     <div class="col-md-6 mb-2">
                                         <label class="small text-muted fw-bold d-block">Request Data:</label>
                                         <pre class="bg-dark text-white p-2 rounded small overflow-auto" style="max-height: 200px;">{{ json_encode($at->request_data, JSON_PRETTY_PRINT) }}</pre>
