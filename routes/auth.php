@@ -16,11 +16,14 @@ Route::middleware('guest')->group(function () {
                 ->name('register');
 
     Route::post('register', [RegisteredUserController::class, 'store']);
+});
 
-    Route::get('login', [AuthenticatedSessionController::class, 'create'])
+// Hidden address of the login, different for every cafe (App\Tenancy\StaffLogin). /login alone does not exist.
+Route::prefix('login/{loginKey}')->middleware(['login.key', 'guest'])->group(function () {
+    Route::get('/', [AuthenticatedSessionController::class, 'create'])
                 ->name('login');
 
-    Route::post('login', [AuthenticatedSessionController::class, 'store']);
+    Route::post('/', [AuthenticatedSessionController::class, 'store']);
 
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
                 ->name('password.request');

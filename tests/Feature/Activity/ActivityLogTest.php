@@ -137,7 +137,7 @@ class ActivityLogTest extends TestCase
         $this->assertSame(['created', 'wastage'], ActivityLog::orderBy('id')->pluck('action')->all());
 
         auth()->logout();
-        $this->post($this->tenantUrl($this->cafe, '/login'), ['email' => $this->admin->email, 'password' => 'secret-pass'])->assertRedirect();
+        $this->post($this->tenantUrl($this->cafe, $this->staffPath($this->cafe->subdomain)), ['email' => $this->admin->email, 'password' => 'secret-pass'])->assertRedirect();
         $this->actingAsTenant($this->cafe);
         $this->assertSame($this->admin->id, ActivityLog::where('action', 'login')->sole()->user_id);
 

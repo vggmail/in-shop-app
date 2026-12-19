@@ -80,6 +80,9 @@
                                 <a href="{{ app(\App\Tenancy\TenantManager::class)->urlFor($t->subdomain) }}" target="_blank" class="badge bg-light text-primary border border-primary border-opacity-25 px-3 py-2 text-decoration-none">
                                     <i class="fas fa-external-link-alt me-1"></i> {{ $t->subdomain }}
                                 </a>
+                                @unless($t->trashed())
+                                    <a href="{{ app(\App\Tenancy\StaffLogin::class)->urlForCafe($t->subdomain) }}" target="_blank" rel="noopener" class="small d-block mt-1">Login link</a>
+                                @endunless
                                 @if($t->custom_domain)
                                     <a href="https://{{ $t->custom_domain }}" target="_blank" class="small d-block mt-1">{{ $t->custom_domain }}</a>
                                 @endif

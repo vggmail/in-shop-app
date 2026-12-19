@@ -23,4 +23,10 @@ abstract class TestCase extends BaseTestCase
         // Views use @vite; tests must not depend on a built asset manifest.
         $this->withoutVite();
     }
+
+    /** Path of the hidden staff login of a cafe (App\Tenancy\StaffLogin); '' = no cafe. */
+    protected function staffPath(string $name = '', string $path = ''): string
+    {
+        return app(\App\Tenancy\StaffLogin::class)->path($name).$path;
+    }
 }

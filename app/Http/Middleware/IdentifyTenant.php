@@ -3,10 +3,12 @@
 namespace App\Http\Middleware;
 
 use App\Tenancy\HostResolver;
+use App\Tenancy\StaffLogin;
 use App\Tenancy\TenantManager;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\URL;
 use Symfony\Component\HttpFoundation\Response;
 
 class IdentifyTenant
@@ -45,15 +47,15 @@ class IdentifyTenant
             case HostResolver::CENTRAL:
             case HostResolver::ADMIN:
                 app(TenantManager::class)->initializeCentral();
-                return $next($request);
+                return $this->proceed($request, $next);
 
             case HostResolver::TENANT:
                 $this->initializeTenant($subdomain);
-                return $next($request);
+                return $this->proceed($request, $next);
 
             case HostResolver::FALLBACK:
                 $this->shareFallbackTenant();
-                return $next($request);
+                return $this->proceed($request, $next);
 
             default:
                 abort(404);
@@ -73,7 +75,7 @@ class IdentifyTenant
         // Skip IP addresses (e.g., 127.0.0.1) for DB switching, but still share tenant info
         if (filter_var($host, FILTER_VALIDATE_IP)) {
             $this->shareFallbackTenant();
-            return $next($request);
+            return $this->proceed($request, $next);
         }
 
         // Strip www. prefix if present
@@ -97,7 +99,7 @@ class IdentifyTenant
         // If no subdomain identified (bare localhost or www), share fallback and continue
         if (!$subdomain) {
             $this->shareFallbackTenant();
-            return $next($request);
+            return $this->proceed($request, $next);
         }
 
         // Query the central Tenant model (on 'mysql' connection)
@@ -107,7 +109,7 @@ class IdentifyTenant
             // If query fails (e.g., missing columns/tables before migrations), allow utility paths to proceed
             if ($request->is('run-migrate') || $request->is('fix-storage') || $request->is('optimize') || $request->is('clear-cache')) {
                 $this->shareFallbackTenant();
-                return $next($request);
+                return $this->proceed($request, $next);
             }
             throw $e;
         }
@@ -118,7 +120,7 @@ class IdentifyTenant
         app(TenantManager::class)->initialize($tenant);
         app()->instance('is_tenant_subdomain', true);
 
-        return $next($request);
+        return $this->proceed($request, $next);
     }
 
     /**
@@ -157,6 +159,14 @@ class IdentifyTenant
         $demo = $subdomain ? \App\Models\Tenant::on('mysql')->where('subdomain', $subdomain)->where('is_active', true)->first() : null;
 
         return $demo && ! $demo->expires_at?->isPast() ? $subdomain : null;
+    }
+
+    /** The site is known now: route('login') etc. get its login key by themselves. */
+    private function proceed(Request $request, Closure $next): Response
+    {
+        URL::defaults(['loginKey' => app(StaffLogin::class)->currentKey()]);
+
+        return $next($request);
     }
 
     /** Subdomain of the cafe with this custom domain, with or without www. */

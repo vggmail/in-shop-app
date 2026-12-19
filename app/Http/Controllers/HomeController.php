@@ -14,6 +14,7 @@ class HomeController extends Controller {
             abort(404);
         }
         if ($context === \App\Tenancy\HostResolver::ADMIN) {
+            abort_unless(auth()->check() || app(\App\Tenancy\StaffLogin::class)->knowsDevice(request()), 404);
             return redirect('/cp/dashboard');
         }
 

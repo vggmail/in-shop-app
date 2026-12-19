@@ -146,7 +146,7 @@ class UserAdminController extends Controller {
             auth()->logout();
             request()->session()->invalidate();
             request()->session()->regenerateToken();
-            return redirect('/login')->with("success", "Your account has been deleted.");
+            return redirect()->route('login')->with("status", "Your account has been deleted.");
         }
         
         return redirect()->back()->with("success", "User deleted successfully");

@@ -187,7 +187,7 @@ class CentralRegistrationController extends Controller
             // Determine URLs
             $appUrl = config('app.url', 'http://localhost');
             $tenantRoot = app(\App\Tenancy\TenantManager::class)->urlFor($subdomain);
-            $loginUrl = $tenantRoot.'/login';
+            $loginUrl = app(\App\Tenancy\StaffLogin::class)->urlForCafe($subdomain);
             
             // Send Welcome Mail with credentials
             try {

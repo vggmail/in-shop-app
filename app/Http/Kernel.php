@@ -83,6 +83,7 @@ class Kernel extends HttpKernel
         'super.admin' => \App\Http\Middleware\EnsureUserIsSuperAdmin::class,
         'menu' => \App\Http\Middleware\EnsureMenuEnabled::class,
         'host' => \App\Http\Middleware\RestrictToHost::class,
+        'login.key' => \App\Http\Middleware\EnsureStaffLoginKey::class,
         'signup.link' => \App\Http\Middleware\EnsureSignupLink::class,
         'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
         'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,

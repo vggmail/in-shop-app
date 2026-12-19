@@ -85,7 +85,7 @@ class SuperAdminController extends Controller
         try {
             // Send Welcome Email if requested
             if ($request->has('send_details')) {
-                $loginUrl = app(\App\Tenancy\TenantManager::class)->urlFor($subdomain, '/login');
+                $loginUrl = app(\App\Tenancy\StaffLogin::class)->urlForCafe($subdomain);
                 
                 try {
                     Mail::to($request->email)->send(new TenantWelcomeMail($tenant, $request->email, $request->password, $loginUrl));
