@@ -31,6 +31,11 @@ class IdentifyTenant
             [$context, $subdomain] = [HostResolver::TENANT, $demo];
         }
 
+        // A cafe's own domain, e.g. mycafe.com
+        if (in_array($context, [HostResolver::UNKNOWN, HostResolver::FALLBACK], true) && ($own = $this->cafeOfDomain($request->getHost()))) {
+            [$context, $subdomain] = [HostResolver::TENANT, $own];
+        }
+
         app()->instance('tenancy.context', $context);
 
         switch ($context) {
@@ -152,6 +157,18 @@ class IdentifyTenant
         $demo = $subdomain ? \App\Models\Tenant::on('mysql')->where('subdomain', $subdomain)->where('is_active', true)->first() : null;
 
         return $demo && ! $demo->expires_at?->isPast() ? $subdomain : null;
+    }
+
+    /** Subdomain of the cafe with this custom domain, with or without www. */
+    private function cafeOfDomain(string $host): ?string
+    {
+        $host = preg_replace('/^www\./', '', rtrim(strtolower($host), '.'));
+
+        if (! str_contains($host, '.') || filter_var($host, FILTER_VALIDATE_IP)) {
+            return null;
+        }
+
+        return \App\Models\Tenant::on('mysql')->where('custom_domain', $host)->value('subdomain');
     }
 
     private function initializeTenant(string $subdomain): void

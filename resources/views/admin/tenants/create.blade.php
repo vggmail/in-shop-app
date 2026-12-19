@@ -35,7 +35,7 @@
                                 <label class="small fw-bold text-muted mb-2">SUBDOMAIN (Desired URL)</label>
                                 <div class="input-group">
                                     <input type="text" name="subdomain" class="form-control @error('subdomain') is-invalid @enderror" value="{{ old('subdomain') }}" placeholder="e.g. burgertown" required>
-                                    <span class="input-group-text bg-light border-start-0">.localhost</span>
+                                    <span class="input-group-text bg-light border-start-0">.{{ config('tenancy.base_domain') ?: 'localhost' }}</span>
                                     @error('subdomain') <div class="invalid-feedback">{{ $message }}</div> @enderror
                                 </div>
                             </div>

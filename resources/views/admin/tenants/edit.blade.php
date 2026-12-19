@@ -36,10 +36,17 @@
                                 <label class="small fw-bold text-muted mb-2">SUBDOMAIN (Read-only)</label>
                                 <div class="input-group">
                                     <input type="text" name="subdomain" class="form-control bg-light @error('subdomain') is-invalid @enderror" value="{{ old('subdomain', $tenant->subdomain) }}" readonly>
-                                    <span class="input-group-text bg-light border-start-0">.localhost</span>
+                                    <span class="input-group-text bg-light border-start-0">.{{ config('tenancy.base_domain') ?: 'localhost' }}</span>
                                     @error('subdomain') <div class="invalid-feedback">{{ $message }}</div> @enderror
                                 </div>
                             </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="customDomain" class="small fw-bold text-muted mb-2">CUSTOM DOMAIN (Optional)</label>
+                            <input type="text" name="custom_domain" id="customDomain" class="form-control @error('custom_domain') is-invalid @enderror" value="{{ old('custom_domain', $tenant->custom_domain) }}" placeholder="e.g. mycafe.com" autocapitalize="none">
+                            @error('custom_domain') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            <div class="small text-muted mt-1">The store opens on this domain as well as on its subdomain. In cPanel the domain must point to the same folder as the subdomains.</div>
                         </div>
 
                         <div class="mb-4">
