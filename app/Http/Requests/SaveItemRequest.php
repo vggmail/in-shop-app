@@ -30,6 +30,8 @@ class SaveItemRequest extends FormRequest
             'tags.*' => [Rule::in(array_keys(Item::TAGS))],
             'prep_minutes' => 'nullable|integer|min:0|max:600',
             'station' => ['sometimes', 'required', Rule::in(array_keys(Item::STATIONS))],
+            'happy_hour' => 'sometimes|required|boolean',
+            'gst_rate' => 'nullable|numeric|min:0|max:40',
             'available_from' => 'nullable|date_format:H:i,H:i:s',
             'available_until' => 'nullable|date_format:H:i,H:i:s',
         ] + self::optionRules('variants') + self::optionRules('extras');
@@ -59,7 +61,7 @@ class SaveItemRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'category_id' => 'category', 'mrp' => 'MRP',
+            'category_id' => 'category', 'mrp' => 'MRP', 'gst_rate' => 'GST rate',
             'variants.*.name' => 'size name', 'variants.*.price' => 'size price',
             'extras.*.name' => 'extra name', 'extras.*.price' => 'extra price',
         ];

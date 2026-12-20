@@ -212,6 +212,13 @@
             </div>
             @endif
             
+            @foreach($order->gstLines() as $gst)
+            <div class="d-flex justify-content-between mb-1 text-muted">
+                <span>{{ $gst['label'] }}</span>
+                <span>₹{{ number_format($gst['amount'], 2) }}</span>
+            </div>
+            @endforeach
+
             <div class="d-flex justify-content-between mt-3 bg-light p-3 rounded-3" id="orderTotal">
                 <h5 class="fw-bold mb-0">{{ $paid ? 'Total Paid' : ($closed ? 'Total' : 'To Pay') }}</h5>
                 <h5 class="fw-bold text-success mb-0">₹{{ number_format($order->grand_total, 2) }}</h5>

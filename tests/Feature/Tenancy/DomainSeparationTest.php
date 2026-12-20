@@ -214,19 +214,20 @@ class DomainSeparationTest extends TestCase
         $this->assertSame(1, Tenant::on('mysql')->count(), 'no tenant was created');
     }
 
-    public function test_an_existing_tenant_can_keep_its_subdomain_on_update(): void
+    public function test_the_subdomain_of_a_cafe_never_changes(): void
     {
         $superAdmin = $this->centralUser('Super Admin');
 
         $this->actingAs($superAdmin)
             ->put(self::ADMIN.'/cp/super-admin/tenants/'.$this->cafe->id, [
                 'name' => 'Renamed Cafe',
-                'subdomain' => 'cafea',
+                'subdomain' => 'another',
                 'is_active' => 1,
             ])
             ->assertSessionHasNoErrors();
 
-        $this->assertSame('Renamed Cafe', $this->cafe->fresh()->name);
+        // Printed QR codes and the database belong to the subdomain
+        $this->assertSame(['Renamed Cafe', 'cafea'], [$this->cafe->fresh()->name, $this->cafe->fresh()->subdomain]);
     }
 
     // ---- Demo cafe on the signup host --------------------------------------

@@ -43,6 +43,10 @@ class HomeController extends Controller {
                 ->get();
         }
 
+        $happyHour = \App\Services\Menu\HappyHourPrices::running();
+        \App\Services\Menu\HappyHourPrices::show($items, $happyHour);
+        \App\Services\Menu\HappyHourPrices::show($recentItems, $happyHour);
+
         $activeGateways = \App\Services\Payments\PayUAccount::accepting($tenant) ? ['PayU'] : [];
         // Opened through the QR code on a table
         $qrTable = $tenant->dine_in_enabled ? app(\App\Services\Tables\TableSession::class)->table() : null;

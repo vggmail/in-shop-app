@@ -223,6 +223,34 @@
                         </div>
                     </div>
 
+                    <h5 class="fw-bold mb-4 text-primary border-bottom pb-2 mt-5" id="gst"><i class="fas fa-percent me-2"></i>
+                        GST on Bills</h5>
+                    @php $gstMode = old('gst_mode', $tenant->gst_mode ?: 'none'); @endphp
+                    <div class="row g-4">
+                        <fieldset class="col-md-7">
+                            <legend class="form-label small fw-bold text-muted">HOW GST IS CHARGED</legend>
+                            @foreach([
+                                'none' => 'The bill shows no GST.',
+                                'added' => 'Menu price ₹100, customer pays ₹105 (with 5%).',
+                                'included' => 'Menu price ₹100, customer pays ₹100. The bill shows the GST inside it (₹4.76 with 5%).',
+                            ] as $mode => $example)
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="radio" name="gst_mode" id="gst_{{ $mode }}" value="{{ $mode }}" @checked($gstMode === $mode)>
+                                    <label class="form-check-label" for="gst_{{ $mode }}"><span class="fw-bold">{{ \App\Services\Orders\Gst::MODES[$mode] }}</span><br><span class="small text-muted">{{ $example }}</span></label>
+                                </div>
+                            @endforeach
+                            @error('gst_mode')<small class="text-danger">{{ $message }}</small>@enderror
+                        </fieldset>
+                        <div class="col-md-5">
+                            <label class="form-label small fw-bold text-muted" for="gst_rate">GST RATE (%)</label>
+                            <input type="number" step="0.01" min="0" max="40" name="gst_rate" id="gst_rate" class="form-control bg-light border-0 rounded-3" value="{{ old('gst_rate', (float) ($tenant->gst_rate ?? 5)) }}">
+                            <small class="text-muted d-block mt-1">For all items. An item with another rate, or without GST such as alcohol, gets its own under Catalog → Items.</small>
+                            <small class="text-muted d-block mt-1">Needs your GST number (at the top of this page). Orders already placed do not change.</small>
+                            @error('gst_rate')<small class="text-danger">{{ $message }}</small>@enderror
+                            @error('gst_number')<small class="text-danger d-block fw-bold mt-1">{{ $message }}</small>@enderror
+                        </div>
+                    </div>
+
                     <h5 class="fw-bold mb-4 text-primary border-bottom pb-2 mt-5"><i class="fas fa-palette me-2"></i>
                         Home Page Look</h5>
                     <p class="text-muted small mb-4">Choose what customers see on your menu items. With Random, items get a mix of all three.</p>

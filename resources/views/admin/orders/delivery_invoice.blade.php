@@ -139,6 +139,12 @@
                     <span>-₹{{ number_format($order->discount_amount, 2) }}</span>
                 </div>
                 @endif
+                @foreach($order->gstLines() as $gst)
+                <div class="d-flex justify-content-between mb-1 small">
+                    <span class="text-muted">{{ $gst['label'] }}</span>
+                    <span>₹{{ number_format($gst['amount'], 2) }}</span>
+                </div>
+                @endforeach
                 <div class="d-flex justify-content-between pt-1 border-top border-secondary">
                     <span class="fw-bold">Grand Total</span>
                     <span class="fw-bold text-danger">₹{{ number_format($order->grand_total, 2) }}</span>

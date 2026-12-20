@@ -173,6 +173,12 @@
                     <td class="text-right">-{{ number_format($order->discount_amount, 2) }}</td>
                 </tr>
             @endif
+            @foreach($order->gstLines() as $gst)
+                <tr>
+                    <td>{{ $gst['label'] }}</td>
+                    <td class="text-right">{{ number_format($gst['amount'], 2) }}</td>
+                </tr>
+            @endforeach
             <tr class="fw-bold fs-6">
                 <td style="font-size: 16px; padding-top: 5px;">TOTAL</td>
                 <td class="text-right" style="font-size: 16px; padding-top: 5px;">

@@ -153,12 +153,36 @@ class TenantProvisionerTest extends TestCase
                 'email' => 'owner@cafeb.test',
                 'phone' => '9876543210',
                 'whatsapp_number' => '9876543210',
+                'password' => 'chai & samosa 42',
+                'password_confirmation' => 'chai & samosa 42',
             ]);
 
         $response->assertOk()->assertJson(['status' => true]);
         $this->assertStringStartsWith('http://cafeb.localhost/autologin/', $response->json('redirect_url'));
         $this->assertTrue(Tenant::on('mysql')->where('subdomain', 'cafeb')->exists());
-        Mail::assertSent(\App\Mail\TenantWelcomeMail::class);
+
+        // The owner logs in with the password they chose; it is not in the mail
+        $hash = DB::table('inshop_test_cafeb.users')->where('email', 'owner@cafeb.test')->value('password');
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('chai & samosa 42', $hash));
+        Mail::assertSent(\App\Mail\TenantWelcomeMail::class, function ($mail) {
+            $html = $mail->render();
+
+            return ! str_contains($html, 'samosa') && ! str_contains($html, 'password123') && str_contains($html, '/login/');
+        });
+    }
+
+    public function test_a_signup_without_a_good_password_creates_nothing(): void
+    {
+        config(['tenancy.base_domain' => 'localhost', 'tenancy.central_host' => 'posapp.localhost', 'tenancy.admin_host' => 'admin.localhost']);
+        $form = ['business_name' => 'CafeB', 'business_type' => 'cafe', 'owner_name' => 'Owner B', 'email' => 'owner@cafeb.test', 'phone' => '9876543210', 'whatsapp_number' => '9876543210'];
+
+        foreach ([[], ['password' => 'short', 'password_confirmation' => 'short'], ['password' => 'long-enough-1', 'password_confirmation' => 'something-else']] as $password) {
+            $this->travel(2)->minutes(); // only two signups a minute
+            $this->withSession(['signup_link_until' => now()->addDay()->timestamp, 'signup_email_verified_owner@cafeb.test' => true])
+                ->postJson('http://posapp.localhost/auth/signup/register', $form + $password)
+                ->assertStatus(422)->assertJsonValidationErrors('password');
+        }
+        $this->assertSame(0, Tenant::on('mysql')->withTrashed()->count());
     }
 
     public function test_signup_never_hands_out_a_reserved_name(): void
@@ -189,6 +213,7 @@ class TenantProvisionerTest extends TestCase
             ->postJson('http://posapp.localhost/auth/signup/register', [
                 'business_name' => 'Admin', 'business_type' => 'cafe', 'owner_name' => 'O',
                 'email' => 'owner@x.test', 'phone' => '9876543210', 'whatsapp_number' => '9876543210',
+                'password' => 'secret-pass', 'password_confirmation' => 'secret-pass',
             ]);
 
         $this->assertSame(['inshop_test_admin1'], $fake->requested);

@@ -5,7 +5,9 @@ namespace Tests\Unit\Orders;
 use App\Models\Coupon;
 use App\Models\Item;
 use App\Models\ItemVariant;
+use App\Models\Order;
 use App\Models\Tenant;
+use App\Services\Orders\Gst;
 use App\Services\Orders\OrderPricer;
 use App\Services\Orders\OrderQuote;
 use PHPUnit\Framework\TestCase;
@@ -24,12 +26,22 @@ class OrderRulesTest extends TestCase
         }
     }
 
-    public function test_each_screen_is_charged_the_size_price_it_shows(): void
+    public function test_the_price_of_a_size_is_its_full_price(): void
     {
         [$pizza, $large] = [new Item(['price' => 100]), new ItemVariant(['price' => 180])];
-        $this->assertSame(100.0, OrderPricer::basePrice($pizza, null, true));
-        $this->assertSame(280.0, OrderPricer::basePrice($pizza, $large, true));
-        $this->assertSame(180.0, OrderPricer::basePrice($pizza, $large, false));
+        $this->assertSame(100.0, OrderPricer::basePrice($pizza, null));
+        $this->assertSame(180.0, OrderPricer::basePrice($pizza, $large));
+    }
+
+    public function test_the_central_and_the_state_half_of_gst_are_the_same(): void
+    {
+        // 5% of 467.78 is 23.39, which can not be split in two equal halves
+        $lines = [['total' => 519.75, 'gst_rate' => 5], ['total' => 200, 'gst_rate' => 0]];
+        $this->assertSame(23.38, Gst::tax($lines, 71.98, false));
+
+        $order = (new Order)->forceFill(['tax_amount' => 23.38, 'discount_amount' => 71.98, 'tax_included' => false]);
+        $order->setRelation('items', collect($lines));
+        $this->assertSame([['label' => 'CGST 2.5%', 'amount' => 11.69], ['label' => 'SGST 2.5%', 'amount' => 11.69]], Gst::billLines($order));
     }
 
     public function test_coupon_rules(): void

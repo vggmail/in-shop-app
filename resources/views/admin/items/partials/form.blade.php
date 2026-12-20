@@ -94,6 +94,21 @@
                     </div>
                     <div class="col-12 mt-1"><small class="text-muted fs-2xs">Leave the times empty to serve all day. Outside these hours the item is hidden online; the POS can still sell it.</small></div>
 
+                    <div class="col-md-8">
+                        <span class="small fw-bold text-muted text-uppercase mb-1 d-block">Happy Hour</span>
+                        <div class="form-check form-switch pt-1">
+                            <input type="hidden" name="happy_hour" value="0">
+                            <input class="form-check-input" type="checkbox" role="switch" name="happy_hour" id="f_happy_hour" value="1">
+                            <label class="form-check-label" for="f_happy_hour">Give the happy hour discount on this item</label>
+                        </div>
+                        <small class="text-muted fs-2xs">Lowers the price of the item and its sizes while a happy hour runs. Add-ons keep their price. Set the times under Bar Console → Happy Hours.</small>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="small fw-bold text-muted text-uppercase mb-1" for="f_gst">GST % of this item</label>
+                        <input type="number" step="0.01" min="0" max="40" name="gst_rate" id="f_gst" class="form-control bg-light border-0" placeholder="Store rate">
+                        <small class="text-muted fs-2xs">Empty: the rate from Store Settings. 0: no GST.</small>
+                    </div>
+
                     <div class="col-md-12">
                         <label class="small fw-bold text-muted text-uppercase mb-1" for="f_image">Item Image</label>
                         <div class="d-flex align-items-center bg-light p-2 rounded-3">
@@ -115,7 +130,7 @@
                             <div id="{{ $container }}"></div>
                         </div>
                     @endforeach
-                    <div class="col-12 mt-1"><small class="text-muted fs-2xs">Drag rows to sort them. Untick a row when it is sold out.</small></div>
+                    <div class="col-12 mt-1"><small class="text-muted fs-2xs"><b>Size price:</b> write the full price of the size, not the extra amount (Regular ₹100, Large <b>₹150</b>). Extra toppings are added on top. Drag rows to sort them. Untick a row when it is sold out.</small></div>
 
                     <div class="col-12">
                         <span class="small fw-bold text-muted text-uppercase mb-1 d-block">Add-on Groups</span>

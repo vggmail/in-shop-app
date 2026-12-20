@@ -90,7 +90,8 @@ class OrderEditor
 
         $order->total_amount = $subtotal;
         $order->discount_amount = $discount;
-        $order->grand_total = round($subtotal - $discount, 2);
+        $order->tax_amount = Gst::tax($order->items()->get(['id', 'total', 'gst_rate']), $discount, (bool) $order->tax_included); // at the rates of the order
+        $order->grand_total = round($subtotal - $discount + ($order->tax_included ? 0 : $order->tax_amount), 2);
         $order->save();
         $order->touch(); // the kitchen screen looks at the time of the last change
 

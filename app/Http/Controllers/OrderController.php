@@ -57,9 +57,8 @@ class OrderController extends Controller
             $topItems = $items->where('stock_quantity', '>', 0)->where('is_available', 1)->sortByDesc('id')->take(16)->values();
         }
 
-        $activeHappyHour = \App\Models\HappyHour::where('is_active', true)->get()->first(function($hh) {
-            return $hh->isActiveNow();
-        });
+        $activeHappyHour = \App\Services\Menu\HappyHourPrices::running();
+        \App\Services\Menu\HappyHourPrices::show($items, $activeHappyHour);
 
         $tables = \App\Models\RestaurantTable::active()->ordered()->get(['name', 'section']);
 

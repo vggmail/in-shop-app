@@ -123,6 +123,7 @@ class CentralRegistrationController extends Controller
             'email' => 'required|email',
             'phone' => ['required', 'string', 'regex:/^[6-9]\d{9}$/'],
             'whatsapp_number' => ['required', 'string', 'regex:/^[6-9]\d{9}$/'],
+            'password' => 'required|string|min:8|max:72|confirmed',
         ], [
             'phone.regex' => 'Please enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.',
             'whatsapp_number.regex' => 'Please enter a valid 10-digit Indian WhatsApp number starting with 6, 7, 8, or 9.'
@@ -155,9 +156,6 @@ class CentralRegistrationController extends Controller
         // 15 days trial expiration
         $expiresAt = now()->addDays(15);
 
-        // Common default password
-        $commonPassword = 'password123';
-
         // Tenant record, database (MySQL or cPanel API), schema, roles and owner login
         try {
             $provisioned = app(\App\Tenancy\TenantProvisioner::class)->provision([
@@ -171,7 +169,7 @@ class CentralRegistrationController extends Controller
                 'name' => $request->owner_name,
                 'email' => $email,
                 'phone' => $request->phone,
-                'password' => $commonPassword,
+                'password' => $request->password,
             ]);
         } catch (\App\Tenancy\Provisioning\ProvisioningException $e) {
             return response()->json([
@@ -189,9 +187,9 @@ class CentralRegistrationController extends Controller
             $tenantRoot = app(\App\Tenancy\TenantManager::class)->urlFor($subdomain);
             $loginUrl = app(\App\Tenancy\StaffLogin::class)->urlForCafe($subdomain);
             
-            // Send Welcome Mail with credentials
+            // The owner knows the password already: it is not sent
             try {
-                Mail::to($email)->send(new TenantWelcomeMail($tenant, $email, $commonPassword, $loginUrl));
+                Mail::to($email)->send(new TenantWelcomeMail($tenant, $email, null, $loginUrl));
                 \App\Models\EmailLog::log($email, 'Welcome to ' . $tenant->name, 'sent');
             } catch (\Exception $e) {
                 \Illuminate\Support\Facades\Log::error("Failed to send Welcome Email: " . $e->getMessage());

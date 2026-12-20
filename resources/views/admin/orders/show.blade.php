@@ -165,6 +165,12 @@
                     <td class="text-end border-0 pb-1 pt-1 text-danger">-₹{{ number_format($order->discount_amount, 2) }}
                     </td>
                 </tr>
+                @foreach($order->gstLines() as $gst)
+                <tr>
+                    <td colspan="3" class="text-end border-0 pb-1 pt-1 text-muted">{{ $gst['label'] }}:</td>
+                    <td class="text-end border-0 pb-1 pt-1">₹{{ number_format($gst['amount'], 2) }}</td>
+                </tr>
+                @endforeach
                 <tr>
                     <td colspan="3" class="text-end border-top-0 fs-4 fw-bold pb-3">Grand Total:</td>
                     <td class="text-end border-top-0 fs-4 text-success fw-bold pb-3">

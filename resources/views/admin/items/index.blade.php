@@ -10,6 +10,7 @@
         'is_available' => (bool) $i->is_available, 'food_type' => $i->food_type, 'tags' => $i->tags ?? [],
         'prep_minutes' => $i->prep_minutes, 'station' => $i->station,
         'available_from' => substr((string) $i->available_from, 0, 5), 'available_until' => substr((string) $i->available_until, 0, 5),
+        'happy_hour' => (bool) $i->happy_hour, 'gst_rate' => $i->gst_rate === null ? null : (float) $i->gst_rate,
         'image' => $i->image ? asset('storage/'.$i->image) : null,
         'variants' => $i->variants->map->only('id', 'name', 'price', 'is_available')->values(),
         'modifier_group_ids' => $i->modifierGroups->pluck('id'),
@@ -116,7 +117,9 @@
                     <div class="alert alert-info py-2 small mb-0 border-0 rounded-3">
                         <b>To change existing items</b>, export the menu, edit the file and upload it again. Rows with an <code>id</code> update that item; rows without one add a new item.
                         <hr class="my-2">
-                        <b>variants</b> and <b>extras</b>: <code>Large:50|Medium:30</code><br>
+                        <b>variants</b>: <code>Medium:130|Large:150</code> (full price of each size)<br>
+                        <b>extras</b>: <code>Cheese:20|Olives:30</code> (added to the price)<br>
+                        <b>happy_hour</b>: <code>1</code> gets the discount, <code>0</code> does not · <b>gst_rate</b>: empty for the store's rate<br>
                         <b>food_type</b>: <code>{{ implode(', ', array_keys(Item::FOOD_TYPES)) }}</code><br>
                         <b>tags</b>: <code>{{ implode('|', array_keys(Item::TAGS)) }}</code><br>
                         <b>station</b>: <code>{{ implode(', ', array_keys(Item::STATIONS)) }}</code> · <b>available_from/until</b>: <code>08:00</code>

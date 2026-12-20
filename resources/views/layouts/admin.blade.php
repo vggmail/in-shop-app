@@ -335,6 +335,7 @@
                             <x-sidebar.group id="inventorySubmenu" icon="fas fa-boxes-stacked" label="Inventory" :active="$inventoryOpen">
                                 @can('inventory.manage')
                                     <x-sidebar.sublink :href="route('ingredients.index')" label="Ingredient Master" :active="request()->is('cp/inventory/ingredients*')" />
+                                    <x-sidebar.sublink :href="route('inventory.report')" label="Stock Report" :active="request()->is('cp/inventory/report')" />
                                     <x-sidebar.sublink :href="route('recipes.index')" label="Recipes Builder" :active="request()->is('cp/inventory/recipes*')" />
                                 @endcan
                                 @can('suppliers.manage')

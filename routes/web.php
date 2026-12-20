@@ -131,6 +131,7 @@ Route::middleware(['host:tenant,admin', 'auth', 'throttle:panel'])->prefix('cp')
             Route::post('inventory/ingredients/{ingredient}/stock-in', [App\Http\Controllers\IngredientController::class, 'stockIn'])->name('ingredients.stock_in');
             Route::post('inventory/ingredients/{ingredient}/wastage', [App\Http\Controllers\IngredientController::class, 'wastage'])->name('ingredients.wastage');
             Route::post('inventory/ingredients/{ingredient}/count', [App\Http\Controllers\IngredientController::class, 'count'])->name('ingredients.count');
+            Route::get('inventory/report', App\Http\Controllers\StockReportController::class)->name('inventory.report');
             Route::get('inventory/recipes', [App\Http\Controllers\RecipeController::class, 'index'])->name('recipes.index');
             Route::get('inventory/recipes/{item}/edit', [App\Http\Controllers\RecipeController::class, 'edit'])->name('recipes.edit');
             Route::put('inventory/recipes/{item}', [App\Http\Controllers\RecipeController::class, 'update'])->name('recipes.update');

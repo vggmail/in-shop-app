@@ -123,7 +123,6 @@ class SuperAdminController extends Controller
 
         $request->validate([
             'name' => 'required|string|max:255',
-            'subdomain' => ['required', 'alpha_dash', 'unique:mysql.tenants,subdomain,' . $id, $this->notReservedSubdomain($tenant->subdomain)],
             'custom_domain' => ['nullable', 'max:190', 'regex:/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/', 'unique:mysql.tenants,custom_domain,' . $id, $this->notAPlatformDomain()],
             'expires_at' => 'nullable|date'
         ], [
@@ -131,7 +130,8 @@ class SuperAdminController extends Controller
             'custom_domain.unique' => 'Another store already uses this domain.',
         ]);
 
-        $data = $request->only('name', 'subdomain', 'custom_domain', 'expires_at');
+        // The subdomain is never changed: printed QR codes and the store's database belong to it
+        $data = $request->only('name', 'custom_domain', 'expires_at');
         $data['is_active'] = $request->has('is_active');
         $data['disable_home_page'] = $request->has('disable_home_page');
 
@@ -226,15 +226,12 @@ class SuperAdminController extends Controller
 
     /**
      * Validation rule: the subdomain is not reserved for the platform
-     * (admin, posapp, www, mail ...). An existing tenant may keep its current one.
+     * (admin, posapp, www, mail ...).
      */
-    private function notReservedSubdomain(?string $current = null): \Closure
+    private function notReservedSubdomain(): \Closure
     {
-        return function (string $attribute, $value, \Closure $fail) use ($current) {
+        return function (string $attribute, $value, \Closure $fail) {
             $value = strtolower((string) $value);
-            if ($current !== null && $value === strtolower($current)) {
-                return;
-            }
             $hosts = app(\App\Tenancy\HostResolver::class);
             if ($hosts->isReserved($value) && $value !== $hosts->demoSubdomain()) {
                 $fail("The subdomain '$value' is reserved for the platform. Please choose another.");
