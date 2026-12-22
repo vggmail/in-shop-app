@@ -29,6 +29,9 @@ Your order is being processed for **{{ $order->order_type }}**.
 @if($order->discount_amount > 0)
 **Discount:** -₹{{ number_format($order->discount_amount, 2) }}  
 @endif
+@foreach($order->gstLines() as $gst)
+**{{ $gst['label'] }}:** ₹{{ number_format($gst['amount'], 2) }}  
+@endforeach
 **Grand Total:** ₹{{ number_format($order->grand_total, 2) }}
 </div>
 

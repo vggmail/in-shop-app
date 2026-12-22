@@ -67,7 +67,7 @@ class DomainSeparationTest extends TestCase
     public function test_cafe_host_serves_storefront_login_and_panel(): void
     {
         $this->get($this->tenantUrl($this->cafe))->assertOk();
-        $this->get($this->tenantUrl($this->cafe, '/login'))->assertOk();
+        $this->get($this->tenantUrl($this->cafe, $this->staffPath('cafea')))->assertOk();
 
         $this->actingAs($this->cafeUser('Admin'))
             ->get($this->tenantUrl($this->cafe, '/cp/dashboard'))
@@ -105,7 +105,7 @@ class DomainSeparationTest extends TestCase
 
         $this->get(self::CENTRAL.'/')->assertNotFound();
 
-        $this->get(self::CENTRAL.'/login')->assertNotFound();
+        $this->get(self::CENTRAL.$this->staffPath('cafea'))->assertNotFound();
         $this->get(self::CENTRAL.'/cp/dashboard')->assertNotFound();
         $this->get(self::CENTRAL.'/customer/orders')->assertNotFound();
         $this->get(self::CENTRAL.'/view-logs')->assertNotFound();
@@ -159,10 +159,11 @@ class DomainSeparationTest extends TestCase
 
     public function test_admin_host_serves_login_and_tenant_management(): void
     {
-        $this->get(self::ADMIN.'/login')->assertOk();
-        $this->get(self::ADMIN.'/')->assertRedirect('/cp/dashboard');
+        $this->get(self::ADMIN.$this->staffPath('@admin'))->assertOk();
+        $this->get(self::ADMIN.'/')->assertNotFound();
 
         $superAdmin = $this->centralUser('Super Admin');
+        $this->actingAs($superAdmin)->get(self::ADMIN.'/')->assertRedirect('/cp/dashboard');
 
         $this->actingAs($superAdmin)->get(self::ADMIN.'/cp/dashboard')
             ->assertRedirect(route('super-admin.tenants.index'));
@@ -213,19 +214,20 @@ class DomainSeparationTest extends TestCase
         $this->assertSame(1, Tenant::on('mysql')->count(), 'no tenant was created');
     }
 
-    public function test_an_existing_tenant_can_keep_its_subdomain_on_update(): void
+    public function test_the_subdomain_of_a_cafe_never_changes(): void
     {
         $superAdmin = $this->centralUser('Super Admin');
 
         $this->actingAs($superAdmin)
             ->put(self::ADMIN.'/cp/super-admin/tenants/'.$this->cafe->id, [
                 'name' => 'Renamed Cafe',
-                'subdomain' => 'cafea',
+                'subdomain' => 'another',
                 'is_active' => 1,
             ])
             ->assertSessionHasNoErrors();
 
-        $this->assertSame('Renamed Cafe', $this->cafe->fresh()->name);
+        // Printed QR codes and the database belong to the subdomain
+        $this->assertSame(['Renamed Cafe', 'cafea'], [$this->cafe->fresh()->name, $this->cafe->fresh()->subdomain]);
     }
 
     // ---- Demo cafe on the signup host --------------------------------------
@@ -244,8 +246,8 @@ class DomainSeparationTest extends TestCase
         $this->get('http://cafea.localhost'.$this->signupPath())->assertOk()->assertSee('signupForm');
         $this->get('http://cafea.localhost/')->assertRedirect('/cp/dashboard');
         $this->get('http://cafea.localhost/cp/dashboard')->assertRedirect(route('login'));
-        $this->get('http://cafea.localhost/login')->assertOk();
-        $this->post('http://cafea.localhost/login', ['email' => $user->email, 'password' => 'password'])
+        $this->get('http://cafea.localhost'.$this->staffPath('cafea'))->assertOk();
+        $this->post('http://cafea.localhost'.$this->staffPath('cafea'), ['email' => $user->email, 'password' => 'password'])
             ->assertRedirect('/cp/dashboard');
         $this->get('http://cafea.localhost/cp/dashboard')->assertOk();
         $this->get('http://cafea.localhost/cp/super-admin/tenants')->assertNotFound();
@@ -274,7 +276,7 @@ class DomainSeparationTest extends TestCase
             $this->cafe->update($closed);
             $this->get('http://cafea.localhost/')->assertNotFound();
             $this->get('http://cafea.localhost'.$this->signupPath())->assertOk();
-            $this->get('http://cafea.localhost/login')->assertNotFound();
+            $this->get('http://cafea.localhost'.$this->staffPath('cafea'))->assertNotFound();
         }
     }
 
@@ -300,7 +302,7 @@ class DomainSeparationTest extends TestCase
         // Same id in both databases, as with the first user of every cafe
         User::where('id', $user->id)->update(['id' => $superAdmin->id]);
 
-        $this->post($this->tenantUrl($this->cafe, '/login'), ['email' => $user->email, 'password' => 'password'])
+        $this->post($this->tenantUrl($this->cafe, $this->staffPath('cafea')), ['email' => $user->email, 'password' => 'password'])
             ->assertRedirect('/cp/dashboard');
         $session = session()->getId();
 
@@ -308,7 +310,7 @@ class DomainSeparationTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->withCookie(config('session.cookie'), $session)
             ->get(self::ADMIN.'/cp/super-admin/tenants')
-            ->assertRedirect(route('login'));
+            ->assertNotFound();
     }
 
     // ---- Custom domain -----------------------------------------------------
@@ -320,11 +322,11 @@ class DomainSeparationTest extends TestCase
         $user = $this->cafeUser('Admin');
 
         $this->get('https://mycafe.test/')->assertOk()->assertSee('Cafea Cafe')->assertDontSee('cafea.localhost');
-        $this->get('https://www.mycafe.test/login')->assertOk();
-        $this->get($this->tenantUrl($this->cafe, '/login'))->assertOk();
+        $this->get('https://www.mycafe.test'.$this->staffPath('cafea'))->assertOk();
+        $this->get($this->tenantUrl($this->cafe, $this->staffPath('cafea')))->assertOk();
 
-        $this->get('https://mycafe.test/cp/dashboard')->assertRedirect('https://mycafe.test/login');
-        $this->post('https://mycafe.test/login', ['email' => $user->email, 'password' => 'password'])
+        $this->get('https://mycafe.test/cp/dashboard')->assertNotFound();
+        $this->post('https://mycafe.test'.$this->staffPath('cafea'), ['email' => $user->email, 'password' => 'password'])
             ->assertRedirect('https://mycafe.test/cp/dashboard');
         $this->get('https://mycafe.test/cp/dashboard')->assertOk();
 
@@ -373,6 +375,6 @@ class DomainSeparationTest extends TestCase
         config(['tenancy.local_fallback' => true]);
 
         $this->get('http://127.0.0.1/')->assertOk();
-        $this->get('http://127.0.0.1/login')->assertOk();
+        $this->get('http://127.0.0.1'.$this->staffPath('cafea'))->assertOk();
     }
 }

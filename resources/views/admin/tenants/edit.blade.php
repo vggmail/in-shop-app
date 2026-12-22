@@ -33,12 +33,12 @@
                                 @error('name') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
                             <div class="col-md-6">
-                                <label class="small fw-bold text-muted mb-2">SUBDOMAIN (Read-only)</label>
+                                <label class="small fw-bold text-muted mb-2" for="subdomain">SUBDOMAIN (Cannot be changed)</label>
                                 <div class="input-group">
-                                    <input type="text" name="subdomain" class="form-control bg-light @error('subdomain') is-invalid @enderror" value="{{ old('subdomain', $tenant->subdomain) }}" readonly>
+                                    <input type="text" id="subdomain" class="form-control bg-light" value="{{ $tenant->subdomain }}" readonly>
                                     <span class="input-group-text bg-light border-start-0">.{{ config('tenancy.base_domain') ?: 'localhost' }}</span>
-                                    @error('subdomain') <div class="invalid-feedback">{{ $message }}</div> @enderror
                                 </div>
+                                <div class="small text-muted mt-1">The printed QR codes of the tables use this address.</div>
                             </div>
                         </div>
 

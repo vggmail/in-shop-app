@@ -220,7 +220,7 @@
                             <i class="fas fa-utensils fa-2x text-success"></i>
                         </div>
                         <div class="item-name"><span><x-food-mark :type="$item->food_type" /> {{ $item->name }}</span></div>
-                        <div class="item-price">₹{{ number_format($item->price, 0) }}</div>
+                        <div class="item-price">₹{{ number_format($item->price, $item->on_happy_hour ? 2 : 0) }}@if($item->on_happy_hour) <s class="text-muted fw-normal small">₹{{ number_format($item->mrp, 2) }}</s>@endif</div>
                         <div class="progress mt-2" style="height: 3px;">
                             <div class="progress-bar bg-success" style="width: 80%"></div>
                         </div>
@@ -283,6 +283,10 @@
                 <div class="d-flex justify-content-between mb-3 text-success small">
                     <span class="fw-bold" id="express-discount-label">Discount</span>
                     <span class="fw-bold" id="express-discount">-₹0.00</span>
+                </div>
+                <div class="d-flex justify-content-between mb-3 small text-muted d-none" id="gstRow">
+                    <span class="fw-bold" data-gst-label>GST</span>
+                    <span class="fw-bold" data-gst-amount></span>
                 </div>
                 <div class="d-flex justify-content-between align-items-center mb-4 pt-3 border-top">
                     <span class="h5 fw-bold mb-0 text-dark">Total Payable</span>
@@ -356,6 +360,7 @@
 
 @section("scripts")
 <script src="{{ asset('js/modifiers.js') }}?v={{ @filemtime(public_path('js/modifiers.js')) }}"></script>
+@include('partials.gst-script')
 <script>
     window.itemModifiers = {{ Js::from($items->mapWithKeys(fn($x) => [$x->id => $x->modifierMenu()])->filter()) }};
     function updateClock() {
@@ -587,6 +592,7 @@
             totalEl.textContent = '₹0.00';
             subTotalEl.textContent = '₹0.00';
             expressCoupon = null; // no cart, no coupon
+            document.getElementById('gstRow').classList.add('d-none');
             document.getElementById('express-discount').textContent = '-₹0.00';
             document.getElementById('express-discount-label').textContent = 'Discount';
             return;
@@ -614,7 +620,8 @@
             `;
         });
         const discount = expressDiscount(total);
-        totalEl.textContent = '₹' + (total - discount).toFixed(2);
+        AppGst.show(document.getElementById('gstRow'), gstLines(), discount);
+        totalEl.textContent = '₹' + AppGst.total(gstLines(), discount).toFixed(2);
         subTotalEl.textContent = '₹' + total.toFixed(2);
         document.getElementById('express-discount').textContent = '-₹' + discount.toFixed(2);
         document.getElementById('express-discount-label').textContent = expressCoupon && discount > 0 ? 'Discount (' + expressCoupon.code + ')' : 'Discount';
@@ -629,6 +636,7 @@
     // Coupon: the server checks it again when the order is placed (same rule as the POS screen)
     let expressCoupon = null; // { id, code, percent, min } of this order
     const expressRound = n => Math.round(n * 100) / 100;
+    const gstLines = () => cart.map(i => ({ id: i.id, total: i.price * i.qty }));
     const cartTotal = () => cart.reduce((s, i) => s + (i.price * i.qty), 0);
 
     function expressDiscount(total) {
@@ -664,7 +672,7 @@
             total_amount: total,
             discount_amount: discount,
             coupon_id: discount > 0 ? expressCoupon.id : null,
-            grand_total: expressRound(total - discount),
+            grand_total: AppGst.total(gstLines(), discount),
             source: 'POS',
             items: cart.map(i => ({
                 item_id: i.id,
@@ -697,6 +705,7 @@
             } else {
                 // The menu changed while this screen was open: show the right prices
                 if (res.code === 'price_changed') {
+                    AppGst.learn(cart.map(i => i.id), res.data);
                     res.data.lines.forEach((line, i) => { if (cart[i]) cart[i].price = line.price; });
                     renderCart();
                 }

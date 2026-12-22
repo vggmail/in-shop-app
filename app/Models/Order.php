@@ -6,8 +6,9 @@ use App\Traits\LogsActivity;
 
 class Order extends Model {
     use LogsActivity, SoftDeletes;
-    protected $fillable = ["order_number", "token_number", "customer_id", "coupon_id", "order_type", "table_number", "table_id", "delivery_address", "total_amount", "discount_amount", "grand_total", "payment_method", "payment_status", "status", "note", "source", "idempotency_key", "idempotency_hash"];
+    protected $fillable = ["order_number", "token_number", "customer_id", "coupon_id", "order_type", "table_number", "table_id", "delivery_address", "total_amount", "discount_amount", "tax_amount", "tax_included", "grand_total", "payment_method", "payment_status", "status", "note", "source", "idempotency_key", "idempotency_hash"];
     protected $hidden = ["idempotency_hash"];
+    protected $casts = ["tax_included" => "boolean"];
 
     /** Set (not saved) when createOrder returned an existing order for a repeated submit. */
     public bool $idempotentReplay = false;
@@ -21,6 +22,9 @@ class Order extends Model {
     public function events() { return $this->hasMany(OrderEvent::class)->orderBy("id"); }
 
     public function getStatusLabelAttribute(): string { return \App\Services\Orders\OrderStatus::label($this->status, $this->order_type); }
+
+    /** GST for the bill: [[label, amount], ...], empty without GST. */
+    public function gstLines(): array { return \App\Services\Orders\Gst::billLines($this); }
 
     /** Online orders the staff still has to do something for (bell and sidebar badge). */
     public function scopeOpenOnline($query) { return $query->where("source", "Online")->whereIn("status", \App\Services\Orders\OrderStatus::OPEN); }

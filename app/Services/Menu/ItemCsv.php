@@ -20,11 +20,11 @@ class ItemCsv
     public const COLUMNS = [
         'id', 'category_name', 'name', 'description', 'default_size', 'price', 'mrp', 'stock_quantity',
         'low_stock_limit', 'is_available', 'food_type', 'tags', 'prep_minutes', 'station',
-        'available_from', 'available_until', 'variants', 'extras',
+        'available_from', 'available_until', 'happy_hour', 'gst_rate', 'variants', 'extras',
     ];
 
     /** Columns whose empty cell means "leave as it is" (they cannot be empty). */
-    private const KEEP_WHEN_EMPTY = ['price', 'stock_quantity', 'low_stock_limit', 'is_available', 'station'];
+    private const KEEP_WHEN_EMPTY = ['price', 'stock_quantity', 'low_stock_limit', 'is_available', 'station', 'happy_hour'];
 
     public function __construct(private ItemRepository $items)
     {
@@ -41,6 +41,7 @@ class ItemCsv
                 $item->price, $item->mrp, $item->stock_quantity, $item->low_stock_limit, (int) $item->is_available,
                 $item->food_type, implode('|', $item->tags ?? []), $item->prep_minutes, $item->station,
                 substr((string) $item->available_from, 0, 5), substr((string) $item->available_until, 0, 5),
+                (int) $item->happy_hour, $item->gst_rate,
                 $this->joinOptions($item->variants), $this->joinOptions($item->extras),
             ]));
         }
@@ -145,7 +146,7 @@ class ItemCsv
             $data[$column] = match ($column) {
                 'variants', 'extras' => $this->splitOptions($value),
                 'tags' => array_values(array_filter(array_map(fn ($t) => Str::snake(Str::lower(trim($t))), explode('|', $value)))),
-                'is_available' => match (Str::lower($value)) {
+                'is_available', 'happy_hour' => match (Str::lower($value)) {
                     'yes', 'true', 'y' => 1,
                     'no', 'false', 'n' => 0,
                     default => $value,
@@ -166,7 +167,7 @@ class ItemCsv
         return collect($options)->map(fn ($o) => str_replace('|', '/', $o->name).':'.$o->price)->join('|');
     }
 
-    /** "Large:50|Half : Half:30" - the price is what follows the last colon. */
+    /** "Large:150|Half : Half:80" - the price is what follows the last colon. */
     private function splitOptions(string $text): array
     {
         $options = [];

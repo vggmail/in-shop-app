@@ -3,7 +3,7 @@
 What is done and what is left, step by step. A step is ticked only when its tests pass.
 "Spec" is the section of the requirements document *Cafe Management Software – Existing Laravel Multi-Tenant Project Enhancement*.
 
-Last update: 19 December 2026, after Phase 5.
+Last update: 20 December 2026, after GST, happy hour and the stock report.
 
 ## Phase 1: Foundation and security
 
@@ -23,8 +23,9 @@ Last update: 19 December 2026, after Phase 5.
 | | Step | Spec |
 |---|---|---|
 | ✅ | Items, categories, sizes, add-on groups, images, veg / non-veg / egg, availability hours, import and export | 4 |
+| ✅ | Happy hour price per item (a switch on the item), the same on both POS screens and the online menu | 4 |
 | ✅ | Tables: floor plan, status, capacity, secure QR codes, print and download, orders per table | 8 |
-| ⬜ | GST on the bill (needs a decision: do menu prices include GST?) | 6 |
+| ✅ | GST on the bill: off, on top of the menu prices or included in them; own rate per item; CGST and SGST on the bill and GST in the reports | 6 |
 
 ## Phase 3: Ordering
 
@@ -43,6 +44,7 @@ Phase 3 is complete.
 | | Step | Spec |
 |---|---|---|
 | ✅ | 4.1 Stock: opening, received, used by orders, wastage, physical count; every change is recorded and the history adds up to the stock on hand; low-stock notice on the stock page and the dashboard | 9.3 |
+| ✅ | Stock report of a period on one page: available, consumed, wasted, remaining; CSV and print | 9.3 |
 | ✅ | 4.2 Suppliers, purchase bills (put their items into stock), part payments, outstanding balances; a wrong payment can be removed and a wrong bill cancelled | 10 |
 | ✅ | 4.3 Recipes for add-ons (an item's own add-ons and shared groups) | 9.3 |
 | ✅ | Activity log: who changed what, old and new value, tabs and filters; also staff, roles, settings, offers, expenses, stock and logins | 12 |
@@ -75,6 +77,8 @@ Phase 4 is complete.
 
 | | Step | Spec |
 |---|---|---|
+| ✅ | A cafe can have its own domain (Tenants → Edit → Custom Domain) | 2 |
+| ✅ | Owners choose their own password at signup; it is never sent by mail | 12 |
 | ✅ | PayU: each cafe uses its own key and salt; a cafe without them has no online payment | 12 |
 | ✅ | PayU: a payment counts only when it is signed for this cafe, was started here and has the right amount | 12 |
 | ✅ | PayU: the salt is encrypted in the database and never shown, logged or saved with a payment | 12 |
@@ -89,12 +93,12 @@ Phase 4 is complete.
 - With POS on, the shift pages and the bill print stay open even when Shift History or Orders is off: the POS needs them.
 - A new sidebar menu needs an entry in `Tenant::MENUS` and `menu:...` on its routes. A test fails if one is missing.
 
-## Decisions needed
+## Decisions taken
 
-1. Is the price of a size the full price, or an amount on top of the item's price?
-2. Do menu prices include GST?
-3. Which items get the happy hour discount? Today it is only a banner.
-4. May an existing cafe change its subdomain? Printed QR codes would stop working.
+1. The price of a size is its full price on every screen. The online menu used to add it to the item's price: a size that was entered as an extra amount must be changed to the full price.
+2. Each cafe chooses how GST works under Settings → Store → GST on Bills. It is off until the cafe turns it on, and needs a GST number. Orders already placed do not change.
+3. Each item has its own happy hour switch, off at first. The times are under Bar Console → Happy Hours. Add-ons keep their price.
+4. The subdomain of a cafe never changes, so printed QR codes keep working.
 
 ## Known gaps
 
@@ -111,5 +115,3 @@ Phase 4 is complete.
 - Salary payments are not added to Expenses, and paying one in cash does not change the cash of the open shift.
 - A new salary amount counts for every month that is not approved yet; there is no salary history by date.
 - Staff cannot check in by themselves; attendance is marked by a manager.
-- Tax is shown as 0 in the reports until GST is built.
-- A cafe's own domain is not supported yet.

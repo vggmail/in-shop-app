@@ -39,7 +39,9 @@ class TenantSettingsController extends Controller
             'pincode' => 'nullable|string|max:20',
             'phone' => 'nullable|string|max:20',
             'whatsapp_number' => 'nullable|string|max:20',
-            'gst_number' => 'nullable|string|max:50',
+            'gst_number' => ['nullable', 'string', 'max:50', Rule::requiredIf(in_array($request->input('gst_mode'), ['added', 'included'], true))],
+            'gst_mode' => ['nullable', Rule::in(array_keys(\App\Services\Orders\Gst::MODES))],
+            'gst_rate' => 'nullable|numeric|min:0|max:40',
             'logo' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:2048',
             'dine_in_enabled' => 'nullable|boolean',
             'takeaway_enabled' => 'nullable|boolean',
@@ -50,7 +52,7 @@ class TenantSettingsController extends Controller
             'floor_plans' => 'nullable|array',
             'item_loader' => ['nullable', Rule::in(['random', ...array_keys(Tenant::ITEM_LOADERS)])],
             'item_placeholder' => ['nullable', Rule::in(['random', ...array_keys(Tenant::ITEM_PLACEHOLDERS)])],
-        ]);
+        ], ['gst_number.required' => 'Enter your GST number first. Without it a bill cannot charge GST.']);
 
         $tenantModel = Tenant::find($tenant->id);
 
@@ -74,7 +76,7 @@ class TenantSettingsController extends Controller
         $tenantModel->cash_enabled = $request->has('cash_enabled');
         $tenantModel->online_enabled = $request->has('online_enabled');
         $tenantModel->starting_token = $request->starting_token ?? 100;
-        foreach (['item_loader', 'item_placeholder'] as $field) {
+        foreach (['item_loader', 'item_placeholder', 'gst_mode', 'gst_rate'] as $field) {
             if ($request->filled($field)) {
                 $tenantModel->$field = $request->input($field);
             }

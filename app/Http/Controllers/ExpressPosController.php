@@ -17,9 +17,8 @@ class ExpressPosController extends Controller
 
         $customers = Customer::orderBy('name', 'asc')->get();
         
-        $activeHappyHour = \App\Models\HappyHour::where('is_active', true)->get()->first(function($hh) {
-            return $hh->isActiveNow();
-        });
+        $activeHappyHour = \App\Services\Menu\HappyHourPrices::running();
+        \App\Services\Menu\HappyHourPrices::show($items, $activeHappyHour);
 
         $tenant = app()->bound('tenant') ? app('tenant') : \App\Models\Tenant::first();
 

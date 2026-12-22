@@ -93,9 +93,9 @@ class OrderPricingTest extends TestCase
         $this->assertEquals(20.5, $order->items[0]->extras[0]->price);
         $this->assertEquals(500.99, Payment::where('order_id', $order->id)->value('amount'));
 
-        // Online menu: shows a size on top of the item, 100 + 180 + 20.50
-        $this->online([$items[0]], 601)->assertOk();
-        $this->assertEquals(601, Order::latest('id')->value('grand_total'));
+        // Online the same: a size has its full price
+        $this->online([$items[0]], 401)->assertOk();
+        $this->assertEquals(401, Order::latest('id')->value('grand_total'));
     }
 
     public function test_a_tampered_total_orders_nothing(): void

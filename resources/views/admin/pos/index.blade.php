@@ -70,7 +70,7 @@
         <!-- Menu Grid -->
         <div class="col-lg-7">
             <div class="d-flex align-items-center justify-content-between mb-4">
-                <h4 class="fw-bold mb-0">Menu Selection</h4>
+                <h4 class="fw-bold mb-0">Menu Selection @if($activeHappyHour)<span class="badge bg-danger rounded-pill fs-xs align-middle"><i class="fas fa-glass-martini-alt me-1"></i>{{ $activeHappyHour->name }}: {{ floatval($activeHappyHour->discount_percent) }}% off</span>@endif</h4>
                 <div class="input-group w-50 shadow-sm rounded-pill overflow-hidden border-0">
                     <span class="input-group-text bg-white border-0"><i class="fas fa-search text-muted"></i></span>
                     <input type="text" class="form-control border-0" placeholder="Search menu..." id="menuSearch">
@@ -107,7 +107,7 @@
                                         <span><x-food-mark :type="$i->food_type" /> {{ $i->name }}</span>
                                     </h6>
                                     <div class="text-danger fw-bold fs-md">
-                                        &#8377;{{ number_format($i->price, 0) }}</div>
+                                        &#8377;{{ number_format($i->price, $i->on_happy_hour ? 2 : 0) }}@if($i->on_happy_hour) <s class="text-muted fw-normal small">&#8377;{{ number_format($i->mrp, 2) }}</s>@endif</div>
                                     <div class="progress mt-2" style="height: 3px;">
                                         <div class="progress-bar {{ $i->stock_quantity <= $i->low_stock_limit ? 'bg-danger' : 'bg-success' }}"
                                             style="width: {{ min(100, ($i->stock_quantity / 50) * 100) }}%"></div>
@@ -132,7 +132,7 @@
                                         </div>
                                         <h6 class="mb-1 fw-bold text-dark"><x-food-mark :type="$i->food_type" /> {{ $i->name }}</h6>
                                         @unless($i->isReallyAvailable())<div class="small fw-bold text-danger">Sold out</div>@endunless
-                                        <div class="text-danger fw-bold small">&#8377;{{ number_format($i->price, 2) }}</div>
+                                        <div class="text-danger fw-bold small">&#8377;{{ number_format($i->price, 2) }}@if($i->on_happy_hour) <s class="text-muted fw-normal">&#8377;{{ number_format($i->mrp, 2) }}</s>@endif</div>
                                     </div>
                                 </div>
                             @endforeach
@@ -298,6 +298,10 @@
                         <span>Discount</span>
                         <span>-₹<span id="discount">0.00</span></span>
                     </div>
+                    <div class="d-flex justify-content-between mb-3 small text-muted d-none" id="gstRow">
+                        <span data-gst-label>GST</span>
+                        <span data-gst-amount></span>
+                    </div>
                     <div class="d-flex justify-content-between align-items-center mb-4 pt-2 border-top">
                         <span class="h5 fw-bold mb-0">Total Payable</span>
                         <span class="h3 fw-bold text-primary mb-0">₹<span id="grandTotal">0.00</span></span>
@@ -380,6 +384,7 @@
 
 @section("scripts")
     <script src="{{ asset('js/modifiers.js') }}?v={{ @filemtime(public_path('js/modifiers.js')) }}"></script>
+    @include('partials.gst-script')
     <script>
         window.itemModifiers = {{ Js::from($items->mapWithKeys(fn($x) => [$x->id => $x->modifierMenu()])->filter()) }};
         let cart = [];
@@ -696,6 +701,7 @@
             if (cart.length === 0) {
                 $("#cartBody").html(`<div class="text-center py-5"><i class="fas fa-shopping-basket fa-4x text-light mb-3"></i><p class="text-muted">No items in the cart yet.</p></div>`);
                 $("#subTotal, #grandTotal, #discount").text("0.00");
+                $("#gstRow").addClass("d-none");
                 pos_discount_val = 0;
                 return;
             }
@@ -727,7 +733,9 @@
             $("#subTotal").text(sub.toFixed(2));
             pos_discount_val = Math.round(sub * pos_discount_percent) / 100;
             $("#discount").text(pos_discount_val.toFixed(2));
-            $("#grandTotal").text((sub - pos_discount_val).toFixed(2));
+            const gstLines = cart.map(c => ({ id: c.id, total: c.total }));
+            AppGst.show(document.getElementById('gstRow'), gstLines, pos_discount_val);
+            $("#grandTotal").text(AppGst.total(gstLines, pos_discount_val).toFixed(2));
         }
 
         function processOrder(e) {
@@ -798,6 +806,7 @@
                     if (xhr.status === 409) AppIdempotency.reset('pos'); // key belonged to an earlier order
                     // The menu changed while this screen was open: show the right prices
                     if (xhr.responseJSON && xhr.responseJSON.code === 'price_changed') {
+                        AppGst.learn(cart.map(c => c.id), xhr.responseJSON.data);
                         xhr.responseJSON.data.lines.forEach((line, i) => { if (cart[i]) Object.assign(cart[i], line); });
                         renderCart();
                     }

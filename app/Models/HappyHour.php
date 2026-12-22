@@ -33,15 +33,16 @@ class HappyHour extends Model
             return false;
         }
 
-        // Check Day of Week
-        $currentDay = date('l'); // e.g. 'Monday'
         $days = array_map('trim', explode(',', $this->days_of_week));
-        if (!in_array($currentDay, $days)) {
-            return false;
+        $time = now()->format('H:i:s');
+        $today = in_array(now()->format('l'), $days, true);
+
+        if ($this->start_time <= $this->end_time) {
+            return $today && $time >= $this->start_time && $time <= $this->end_time;
         }
 
-        // Check Time
-        $currentTime = date('H:i:s');
-        return ($currentTime >= $this->start_time && $currentTime <= $this->end_time);
+        // Past midnight, e.g. 22:00 to 02:00: the early hours belong to the day before
+        return ($today && $time >= $this->start_time)
+            || ($time <= $this->end_time && in_array(now()->subDay()->format('l'), $days, true));
     }
 }

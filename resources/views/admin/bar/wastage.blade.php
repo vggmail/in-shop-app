@@ -157,6 +157,15 @@
 
     <!-- Tab 2: Happy Hours Rules -->
     <div class="tab-pane fade" id="happyhours" role="tabpanel">
+        @php $happyItems = \App\Models\Item::where('happy_hour', 1)->count(); @endphp
+        <div class="alert {{ $happyItems ? 'alert-info' : 'alert-warning' }} border-0 small" id="happy-items">
+            @if($happyItems)
+                The discount applies to <b>{{ $happyItems }} {{ Str::plural('item', $happyItems) }}</b>, online and at the counter.
+            @else
+                <b>No item has the happy hour discount yet, so no price changes.</b>
+            @endif
+            Switch it on for an item under Catalog → Items → Edit → Happy Hour.
+        </div>
         <div class="row">
             <!-- Add Happy Hour Form -->
             <div class="col-lg-4 mb-4">

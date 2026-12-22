@@ -15,9 +15,9 @@ class Item extends Model {
     public const TAGS = ['bestseller' => 'Bestseller', 'new' => 'New', 'spicy' => 'Spicy', 'chef_special' => "Chef's Special"];
     public const STATIONS = ['kitchen' => 'Kitchen', 'bar' => 'Bar'];
     protected $fillable = ["category_id", "name", "slug", "description", "default_size", "image", "thumbnail", "price", "mrp", "is_available", "stock_quantity", "low_stock_limit",
-        "food_type", "tags", "prep_minutes", "station", "sort_order", "available_from", "available_until"];
+        "food_type", "tags", "prep_minutes", "station", "sort_order", "available_from", "available_until", "gst_rate", "happy_hour"];
 
-    protected $casts = ["tags" => "array"];
+    protected $casts = ["tags" => "array", "happy_hour" => "boolean"];
 
     /** A new item is veg unless it says otherwise. */
     protected $attributes = ["food_type" => "veg"];

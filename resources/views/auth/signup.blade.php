@@ -568,6 +568,20 @@
                                 </div>
                             </div>
 
+                            <div class="mb-4">
+                                <label for="password" class="form-label">Choose a password *</label>
+                                <div class="input-group">
+                                    <input type="password" id="password" name="password" minlength="8" maxlength="72" autocomplete="new-password" class="form-control" placeholder="At least 8 characters" required>
+                                    <button type="button" class="btn btn-outline-secondary" id="showPassword" aria-controls="password passwordAgain">Show</button>
+                                </div>
+                                <span class="text-muted small">You log in to your store with your email and this password. We do not send it by mail.</span>
+                            </div>
+
+                            <div class="mb-4">
+                                <label for="passwordAgain" class="form-label">Password again *</label>
+                                <input type="password" id="passwordAgain" name="password_confirmation" maxlength="72" autocomplete="new-password" class="form-control" required>
+                                <div class="invalid-feedback">The two passwords are not the same.</div>
+                            </div>
                             <div class="d-flex justify-content-between mt-4">
                                 <button type="button" class="btn-back" onclick="goToStep(2)">&larr; Back</button>
                                 <button type="button" class="btn-submit" onclick="submitRegistration()">Launch Workspace &rarr;</button>
@@ -602,11 +616,8 @@
             }
         });
 
-        // Set dynamic host name in Step 1
-        let hostName = window.location.host;
-        if (hostName.startsWith('retail.')) {
-            hostName = hostName.substring(7); // Remove 'retail.'
-        }
+        // The new store's address: its name in front of our domain
+        let hostName = @json(config('tenancy.base_domain')) || window.location.host;
         $('#currentHost').text(hostName);
 
         // Realtime Subdomain Generation
@@ -753,6 +764,12 @@
             });
         }
 
+        $('#showPassword').on('click', function () {
+            const show = $('#password').attr('type') === 'password';
+            $('#password, #passwordAgain').attr('type', show ? 'text' : 'password');
+            $(this).text(show ? 'Hide' : 'Show');
+        });
+
         function submitRegistration() {
             let phone = $('#phone').val().trim();
             let wa = $('#whatsappNumber').val().trim();
@@ -771,6 +788,15 @@
                 alert('Please enter a valid 10-digit Indian WhatsApp number starting with 6, 7, 8, or 9.');
                 return;
             }
+
+            let password = $('#password').val();
+            if (password.length < 8) {
+                alert('Please choose a password with at least 8 characters.');
+                return;
+            }
+            let same = password === $('#passwordAgain').val();
+            $('#passwordAgain').toggleClass('is-invalid', !same);
+            if (!same) return;
 
             // Show loading overlay
             $('#loadingOverlay').addClass('show');
@@ -801,7 +827,9 @@
                 owner_name: $('#ownerName').val().trim(),
                 email: $('#email').val().trim(),
                 phone: phone,
-                whatsapp_number: wa
+                whatsapp_number: wa,
+                password: password,
+                password_confirmation: password
             };
 
             $.ajax({

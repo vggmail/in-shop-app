@@ -5,6 +5,7 @@ namespace App\Services\Inventory;
 use App\Models\ActivityLog;
 use App\Models\Ingredient;
 use App\Models\StockMovement;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -105,6 +106,40 @@ class StockLedger
             'adjusted' => round($adjusted, 3),
             'available' => $available,
         ];
+    }
+
+    /**
+     * Every ingredient over a period: what was there, came in, went out and is left.
+     * available = opening + received; remaining = available - consumed - wasted + adjusted.
+     *
+     * @return Collection<int, Ingredient> with these figures as attributes
+     */
+    public function report(Carbon $from, Carbon $to): Collection
+    {
+        $start = $from->copy()->startOfDay();
+        $end = $to->copy()->endOfDay();
+        $kinds = [self::OPENING, self::PURCHASE, self::WASTAGE, self::ADJUSTMENT];
+        $rows = StockMovement::whereNotNull('ingredient_id')->where('created_at', '<=', $end)->groupBy('ingredient_id')
+            ->selectRaw('ingredient_id,
+                SUM(CASE WHEN created_at < ? THEN quantity ELSE 0 END) as before_period,
+                SUM(CASE WHEN created_at >= ? AND reason IN (?, ?) THEN quantity ELSE 0 END) as received,
+                SUM(CASE WHEN created_at >= ? AND reason = ? THEN quantity ELSE 0 END) as wasted,
+                SUM(CASE WHEN created_at >= ? AND reason = ? THEN quantity ELSE 0 END) as adjusted,
+                SUM(CASE WHEN created_at >= ? AND reason NOT IN (?, ?, ?, ?) THEN quantity ELSE 0 END) as consumed',
+                [$start, $start, self::OPENING, self::PURCHASE, $start, self::WASTAGE, $start, self::ADJUSTMENT, $start, ...$kinds])
+            ->get()->keyBy('ingredient_id');
+
+        return Ingredient::orderBy('name')->get()->each(function (Ingredient $ingredient) use ($rows) {
+            $row = $rows->get($ingredient->id);
+            $figure = fn (string $name) => round((float) ($row->$name ?? 0), 3) + 0.0;
+            $ingredient->opening = $figure('before_period');
+            $ingredient->received = $figure('received');
+            $ingredient->available = round($ingredient->opening + $ingredient->received, 3);
+            $ingredient->consumed = round(0 - $figure('consumed'), 3) + 0.0;
+            $ingredient->wasted = round(0 - $figure('wasted'), 3) + 0.0;
+            $ingredient->adjusted = $figure('adjusted');
+            $ingredient->remaining = round($ingredient->available - $ingredient->consumed - $ingredient->wasted + $ingredient->adjusted, 3);
+        });
     }
 
     /** Every movement, oldest first, with the stock after each one. */

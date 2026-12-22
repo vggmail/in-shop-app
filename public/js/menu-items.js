@@ -137,7 +137,7 @@
     const fields = {
         f_name: 'name', f_description: 'description', f_default_size: 'default_size', f_category_id: 'category_id',
         f_price: 'price', f_mrp: 'mrp', f_stock: 'stock_quantity', f_limit: 'low_stock_limit',
-        f_station: 'station', f_prep: 'prep_minutes', f_from: 'available_from', f_until: 'available_until'
+        f_gst: 'gst_rate', f_station: 'station', f_prep: 'prep_minutes', f_from: 'available_from', f_until: 'available_until'
     };
 
     window.editItem = function (id) {
@@ -145,6 +145,7 @@
         openForm('Edit Item Details', `${itemsUrl}/${id}`, 'PUT');
         for (const [input, key] of Object.entries(fields)) $('#' + input).val(item[key] ?? '');
         $('#f_is_available').prop('checked', item.is_available);
+        $('#f_happy_hour').prop('checked', item.happy_hour);
         $('#f_food_' + (item.food_type || 'none')).prop('checked', true);
         item.tags.forEach(tag => $('#f_tag_' + tag).prop('checked', true));
         item.modifier_group_ids.forEach(group => $('#f_group_' + group).prop('checked', true));

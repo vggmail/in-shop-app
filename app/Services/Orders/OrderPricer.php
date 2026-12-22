@@ -5,6 +5,7 @@ namespace App\Services\Orders;
 use App\Models\Coupon;
 use App\Models\Item;
 use App\Models\ItemVariant;
+use App\Services\Menu\HappyHourPrices;
 use App\Services\Menu\ModifierRules;
 use Illuminate\Support\Collection;
 use RuntimeException;
@@ -35,8 +36,10 @@ class OrderPricer
         }
         $items = Item::whereIn('id', array_column($lines, 'item_id'))->get()->keyBy('id');
         $ordered = [];
+        $happyHour = HappyHourPrices::running();
+        $gst = new Gst();
 
-        $priced = collect(array_values($lines))->map(function (array $line) use ($items, $storefront, &$ordered) {
+        $priced = collect(array_values($lines))->map(function (array $line) use ($items, $storefront, $happyHour, $gst, &$ordered) {
             $item = $items->get($line['item_id'] ?? 0);
             $quantity = filter_var($line['quantity'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => self::MAX_QUANTITY]]);
             if ($quantity === false) {
@@ -57,31 +60,23 @@ class OrderPricer
 
             $variant = $this->variant($item, $line['variant_id'] ?? null);
             $addOns = $this->addOns($item, $line['extras'] ?? []);
-            $price = round(self::basePrice($item, $variant, $storefront) + $addOns->sum(fn ($a) => (float) $a->price), 2);
+            $price = round(HappyHourPrices::price($item, self::basePrice($item, $variant), $happyHour) + $addOns->sum(fn ($a) => (float) $a->price), 2);
 
-            return ['item' => $item, 'variant' => $variant, 'add_ons' => $addOns, 'quantity' => $quantity, 'price' => $price, 'total' => round($price * $quantity, 2)];
+            return ['item' => $item, 'variant' => $variant, 'add_ons' => $addOns, 'quantity' => $quantity, 'price' => $price, 'total' => round($price * $quantity, 2), 'gst_rate' => $gst->rateOf($item)];
         });
 
         $subtotal = round($priced->sum('total'), 2);
         $coupon = $couponId ? $this->coupon($couponId, $subtotal) : null;
 
-        return new OrderQuote($priced, $subtotal, $coupon ? $coupon->discountOn($subtotal) : 0.0, $coupon);
+        $discount = $coupon ? $coupon->discountOn($subtotal) : 0.0;
+
+        return new OrderQuote($priced, $subtotal, $discount, $coupon, Gst::tax($priced, $discount, $gst->included()), $gst->mode);
     }
 
-    /**
-     * What a size costs. This is the only place that decides it.
-     *
-     * OPEN DECISION (owner): the online menu shows a size as an extra amount on
-     * top of the item, both POS screens show it as the full price. Until that is
-     * settled each screen is charged exactly what it shows.
-     */
-    public static function basePrice(Item $item, ?ItemVariant $variant, bool $storefront): float
+    /** The price of a size is its full price, online and at the counter. */
+    public static function basePrice(Item $item, ?ItemVariant $variant): float
     {
-        return match (true) {
-            $variant === null => (float) $item->price,
-            $storefront => (float) $item->price + (float) $variant->price,
-            default => (float) $variant->price,
-        };
+        return (float) ($variant ? $variant->price : $item->price);
     }
 
     /** A size taken off the menu while it sat in a cart is refused. */

@@ -103,6 +103,8 @@ class OrderRepository extends BaseRepository
                 "note" => $data["note"] ?? null,
                 "total_amount" => $quote->subtotal,
                 "discount_amount" => $quote->discount,
+                "tax_amount" => $quote->tax,
+                "tax_included" => $quote->taxIncluded(),
                 "grand_total" => $quote->total(),
                 "payment_method" => $data["payment_method"],
                 "payment_status" => $data["payment_status"] ?? ($quote->total() > 0 && $data["payment_method"] != "Pending" && !$isOnline ? "Paid" : "Pending"),
@@ -128,6 +130,7 @@ class OrderRepository extends BaseRepository
                     "price" => $line["price"],
                     "quantity" => $line["quantity"],
                     "total" => $line["total"],
+                    "gst_rate" => $line["gst_rate"],
                     "station" => $item->station ?: "kitchen", // as made at the time of the order
                 ]);
 

@@ -9,7 +9,7 @@
         <div class="row g-3">
             @foreach([
                 'Orders placed today' => [['orders', 'Orders'], ['gross', 'Order value'], ['discount', 'Discount'], ['net', 'Net sales'], ['pending', 'Still to collect'], ['cancelled', 'Cancelled']],
-                'Money today' => [['collected', 'Collected'], ['cash', 'Cash'], ['upi', 'UPI'], ['other', 'Other'], ['refunded', 'Refunded'], ['tax', 'Tax (GST not set up)']],
+                'Money today' => [['collected', 'Collected'], ['cash', 'Cash'], ['upi', 'UPI'], ['other', 'Other'], ['refunded', 'Refunded'], ['tax', 'GST on orders']],
             ] as $group => $figures)
             <div class="col-lg-6">
                 <div class="small fw-bold text-muted text-uppercase mb-2">{{ $group }}</div>

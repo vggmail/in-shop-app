@@ -392,7 +392,7 @@
                     <div class="food-body">
                         <h3 class="food-name"><span><x-food-mark :type="$ri->food_type" /> {{ $ri->name }}</span></h3>
                         <div class="food-foot">
-                            <span class="price">₹{{ number_format($ri->price, 2) }}</span>
+                            <span class="price">₹{{ number_format($ri->price, 2) }}</span>@if($ri->on_happy_hour) <span class="price-old">₹{{ number_format($ri->mrp, 2) }}</span>@endif
                             <span class="add-fab" aria-hidden="true"><i class="fas fa-plus"></i></span>
                         </div>
                     </div>
@@ -734,8 +734,9 @@
         </div>
         <div class="modal-footer co-footer d-block">
             <div class="sum-line"><span>Total item(s)</span><span id="checkout-count">0</span></div>
+            <div class="sum-line d-none" id="checkout-subtotal-row"><span>Subtotal</span><span>₹<span id="checkout-subtotal">0.00</span></span></div>
+            <div class="sum-line d-none" id="checkout-gst"><span data-gst-label>GST</span><span data-gst-amount></span></div>
             <div class="sum-line total"><span>Total</span><span>₹<span id="checkout-total">0.00</span></span></div>
-            <span id="checkout-subtotal" class="d-none">0</span>
             @if(!$tenant_info->dine_in_enabled && !$tenant_info->takeaway_enabled && !$tenant_info->home_delivery_enabled)
                 <div class="alert alert-warning rounded-4 text-center fw-bold mb-0">
                     <i class="fas fa-exclamation-triangle me-2"></i> Ordering is currently disabled for this branch.
@@ -778,6 +779,7 @@
     <script src="{{ asset('js/modifiers.js') }}?v={{ @filemtime(public_path('js/modifiers.js')) }}"></script>
     <script>window.itemModifiers = {{ Js::from($items->concat($recentItems)->mapWithKeys(fn($x) => [$x->id => $x->modifierMenu()])->filter()) }};</script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    @include('partials.gst-script', ['items' => $items->concat($recentItems)])
     <script>
         let cart = JSON.parse(localStorage.getItem('cart') || '[]');
         let currentItem = null;
@@ -841,8 +843,8 @@
             if(variants.length) { 
                 $("#m-variants-box").removeClass("d-none"); 
                 let defLabel = defaultSize || 'Standard';
-                $("#m-variants-list").append(`<div class="flex-shrink-0"><input type="radio" class="btn-check" name="f_var" id="v_def" value="" data-price="0" data-name="${defLabel}" checked><label class="btn variant-btn rounded-pill px-4 py-2" for="v_def">${defLabel}</label></div>`); 
-                variants.forEach(v => { $("#m-variants-list").append(`<div class="flex-shrink-0"><input type="radio" class="btn-check" name="f_var" id="v_${v.id}" value="${v.id}" data-price="${v.price}" data-name="${v.name}"><label class="btn variant-btn rounded-pill px-4 py-2" for="v_${v.id}">${v.name} (+₹${v.price})</label></div>`); }); 
+                $("#m-variants-list").append(`<div class="flex-shrink-0"><input type="radio" class="btn-check" name="f_var" id="v_def" value="" data-price="${price}" data-name="${defLabel}" checked><label class="btn variant-btn rounded-pill px-4 py-2" for="v_def">${defLabel} ₹${price}</label></div>`); 
+                variants.forEach(v => { $("#m-variants-list").append(`<div class="flex-shrink-0"><input type="radio" class="btn-check" name="f_var" id="v_${v.id}" value="${v.id}" data-price="${v.price}" data-name="${v.name}"><label class="btn variant-btn rounded-pill px-4 py-2" for="v_${v.id}">${v.name} ₹${v.price}</label></div>`); }); 
             } else { $("#m-variants-box").addClass("d-none"); }
             if(extras.length) { $("#m-extras-box").removeClass("d-none"); extras.forEach(e => { $("#m-extras-list").append(`<div class="flex-shrink-0"><input type="checkbox" class="btn-check m-extra-cb" id="e_${e.id}" value="${e.id}" data-price="${e.price}" data-name="${e.name}"><label class="btn extra-btn rounded-pill px-4 py-2" for="e_${e.id}">${e.name} (+₹${e.price})</label></div>`); }); } else { $("#m-extras-box").addClass("d-none"); }
             AppModifiers.render("#m-modifiers", itemModifiers[id], { title: "modal-section-label", list: "d-flex flex-wrap gap-2", option: "flex-shrink-0", label: "btn extra-btn rounded-pill px-4 py-2" }, updateMTotal);
@@ -866,18 +868,18 @@
         }
         function updateMTotal() { 
             if(!currentItem) return;
-            let t = parseFloat(currentItem.price || 0); 
-            let v = parseFloat($("input[name='f_var']:checked").data("price") || 0); 
+            let size = $("input[name='f_var']:checked"); // a size has its full price
+            let t = parseFloat((size.length ? size.data("price") : currentItem.price) || 0);
             let e = 0; 
             $(".m-extra-cb:checked").each(function(){ e += parseFloat($(this).data("price") || 0); }); 
-            $("#m-total").text(((t + v + e + AppModifiers.total()) * modalQty).toFixed(2)); 
+            $("#m-total").text(((t + e + AppModifiers.total()) * modalQty).toFixed(2)); 
         }
         $(document).on("change", "#foodModal .btn-check, #foodModal .m-extra-cb", updateMTotal);
         function addToCart() {
             if(!AppModifiers.valid()) return;
             let v = $("input[name='f_var']:checked"); let ex = []; $(".m-extra-cb:checked").each(function(){ ex.push({ id: $(this).val(), price: parseFloat($(this).data("price")), name: $(this).data("name") }); });
             ex = AppModifiers.selected().concat(ex);
-            let p = parseFloat(currentItem.price || 0) + parseFloat(v.data("price") || 0) + ex.reduce((a, b) => a + b.price, 0);
+            let p = parseFloat((v.length ? v.data("price") : currentItem.price) || 0) + ex.reduce((a, b) => a + b.price, 0);
             let finalName = currentItem.name;
             let vName = v.data("name") || 'Standard';
             if(vName && vName !== 'Standard') { finalName += ' - ' + vName; }
@@ -919,7 +921,11 @@
                 </div>`);
             });
             $("#checkout-count").text(count);
-            $("#checkout-total, #checkout-subtotal").text(total.toFixed(2));
+            const gstLines = cart.map(c => ({ id: c.item_id, total: c.price * c.qty }));
+            $("#checkout-subtotal").text(total.toFixed(2));
+            $("#checkout-subtotal-row").toggleClass("d-none", !AppGst.added());
+            AppGst.show(document.getElementById("checkout-gst"), gstLines, 0);
+            $("#checkout-total").text(AppGst.total(gstLines, 0).toFixed(2));
 
             if(hasOutOfStock) {
                 $("#placeOrderBtn").prop("disabled", true).addClass("btn-secondary").removeClass("place-order-btn").html('<i class="fas fa-exclamation-triangle me-2"></i> REMOVE OUT OF STOCK ITEMS');
@@ -1027,7 +1033,7 @@
                 save_address: $("#save_address").is(':checked') ? 1 : 0,
                 address_label: $("#address_label").val(),
                 items: JSON.stringify(items), 
-                total_amount: parseFloat($("#checkout-total").text()), 
+                total_amount: parseFloat($("#checkout-subtotal").text()), 
                 grand_total: parseFloat($("#checkout-total").text()) 
             }, function(res) {
                 if(res.status) { 
@@ -1045,6 +1051,7 @@
                 if (xhr.status === 409) AppIdempotency.reset('checkout');
                 // The menu changed since this cart was filled: show the new prices, the customer decides
                 if (xhr.responseJSON && xhr.responseJSON.code === 'price_changed') {
+                    AppGst.learn(cart.map(c => c.item_id), xhr.responseJSON.data);
                     xhr.responseJSON.data.lines.forEach((line, i) => { if (cart[i]) cart[i].price = line.price; });
                     saveCart();
                 }

@@ -15,7 +15,8 @@ use Illuminate\Support\Facades\DB;
  *  - money belongs to the day it MOVED: collected (cash, UPI, other) and refunded.
  *
  * So net sales and collected of a day differ when an order is paid on another day.
- * Net sales = order value - discount, without cancelled and refunded orders.
+ * Net sales = what the customers were billed less the GST in it, so the cafe's own money;
+ * without GST that is order value - discount. Cancelled and refunded orders do not count.
  */
 class SalesReport
 {
@@ -30,7 +31,7 @@ class SalesReport
             ->mapWithKeys(fn ($day) => [$day->toDateString() => array_fill_keys(self::COLUMNS, 0)])->all();
 
         $orders = DB::table('orders')->whereBetween('created_at', [$start, $end])->where('status', '!=', OrderStatus::PENDING_PAYMENT)
-            ->selectRaw('DATE(created_at) as day, status, payment_status, COUNT(*) as n, SUM(total_amount) as gross, SUM(discount_amount) as discount, SUM(grand_total) as net')
+            ->selectRaw('DATE(created_at) as day, status, payment_status, COUNT(*) as n, SUM(total_amount) as gross, SUM(discount_amount) as discount, SUM(grand_total) as billed, SUM(tax_amount) as tax')
             ->groupByRaw('DATE(created_at), status, payment_status')->get();
         foreach ($orders as $row) {
             if (! isset($days[$row->day]) || $row->status === OrderStatus::PAYMENT_FAILED) {
@@ -39,13 +40,14 @@ class SalesReport
             $day = &$days[$row->day];
             if ($row->status === OrderStatus::CANCELLED) {
                 $day['cancelled'] += (int) $row->n;
-                $day['cancelled_value'] += (float) $row->net;
+                $day['cancelled_value'] += (float) $row->billed;
             } elseif ($row->payment_status !== 'Refunded') {
                 $day['orders'] += (int) $row->n;
                 $day['gross'] += (float) $row->gross;
                 $day['discount'] += (float) $row->discount;
-                $day['net'] += (float) $row->net;
-                $day['pending'] += $row->payment_status === 'Paid' ? 0 : (float) $row->net;
+                $day['net'] += (float) $row->billed - (float) $row->tax;
+                $day['tax'] += (float) $row->tax;
+                $day['pending'] += $row->payment_status === 'Paid' ? 0 : (float) $row->billed;
             }
             unset($day);
         }

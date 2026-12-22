@@ -47,6 +47,12 @@
                             <td class="right">{{ number_format($item->total, 2) }}</td>
                         </tr>
                     @endforeach
+                    @if($order->discount_amount > 0)
+                        <tr><td>Discount</td><td class="right">-{{ number_format($order->discount_amount, 2) }}</td></tr>
+                    @endif
+                    @foreach($order->gstLines() as $gst)
+                        <tr><td>{{ $gst['label'] }}</td><td class="right">{{ number_format($gst['amount'], 2) }}</td></tr>
+                    @endforeach
                     <tr><td style="font-size: 11px;">{{ $order->status_label }}</td><td class="right fw-bold">{{ number_format($order->grand_total, 2) }}</td></tr>
                 </table>
             </div>

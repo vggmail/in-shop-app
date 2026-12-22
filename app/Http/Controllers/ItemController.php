@@ -112,8 +112,8 @@ class ItemController extends Controller {
         return response()->streamDownload(function() use ($headers) {
             $file = fopen('php://output', 'w');
             fputcsv($file, $headers);
-            fputcsv($file, ['Burgers', 'Premium Cheese Burger', 'Delicious burger with extra cheese', 'Regular', '99.00', '120.00', '50', '10', '1', 'veg', 'bestseller|spicy', '15', 'kitchen', '', '', 'Large:50|Double Patty:90', 'Extra Cheese:20|Bacon:40']);
-            fputcsv($file, ['Drinks', 'Cola', 'Cold bubbly drink', '500ml', '45.00', '50.00', '100', '20', '1', 'veg', '', '2', 'bar', '11:00', '23:00', '', '']);
+            fputcsv($file, ['Burgers', 'Premium Cheese Burger', 'Delicious burger with extra cheese', 'Regular', '99.00', '120.00', '50', '10', '1', 'veg', 'bestseller|spicy', '15', 'kitchen', '', '', '0', '', 'Large:149|Double Patty:189', 'Extra Cheese:20|Bacon:40']);
+            fputcsv($file, ['Drinks', 'Cola', 'Cold bubbly drink', '500ml', '45.00', '50.00', '100', '20', '1', 'veg', '', '2', 'bar', '11:00', '23:00', '1', '', '', '']);
             fclose($file);
         }, 'sample_items.csv', ['Content-Type' => 'text/csv']);
     }

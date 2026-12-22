@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 
 class SalesReportController extends Controller
 {
-    private const HEAD = ['Orders', 'Order value', 'Discount', 'Net sales', 'Still to collect', 'Cancelled orders', 'Cancelled value', 'Cash', 'UPI', 'Other', 'Collected', 'Refunded', 'Tax'];
+    private const HEAD = ['Orders', 'Order value', 'Discount', 'Net sales', 'Still to collect', 'Cancelled orders', 'Cancelled value', 'Cash', 'UPI', 'Other', 'Collected', 'Refunded', 'GST on orders'];
 
     public function __construct(private SalesReport $sales)
     {

@@ -14,6 +14,7 @@ class HomeController extends Controller {
             abort(404);
         }
         if ($context === \App\Tenancy\HostResolver::ADMIN) {
+            abort_unless(auth()->check() || app(\App\Tenancy\StaffLogin::class)->knowsDevice(request()), 404);
             return redirect('/cp/dashboard');
         }
 
@@ -41,6 +42,10 @@ class HomeController extends Controller {
                 ->limit(10)
                 ->get();
         }
+
+        $happyHour = \App\Services\Menu\HappyHourPrices::running();
+        \App\Services\Menu\HappyHourPrices::show($items, $happyHour);
+        \App\Services\Menu\HappyHourPrices::show($recentItems, $happyHour);
 
         $activeGateways = \App\Services\Payments\PayUAccount::accepting($tenant) ? ['PayU'] : [];
         // Opened through the QR code on a table

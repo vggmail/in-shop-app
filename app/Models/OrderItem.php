@@ -2,7 +2,7 @@
 namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 class OrderItem extends Model {
-    protected $fillable = ["order_id", "item_id", "item_variant_id", "price", "quantity", "total", "item_name", "variant_name", "default_size", "station", "prepared_at"];
+    protected $fillable = ["order_id", "item_id", "item_variant_id", "price", "quantity", "total", "item_name", "variant_name", "default_size", "gst_rate", "station", "prepared_at"];
 
     protected $casts = ["prepared_at" => "datetime"];
     public function order() { return $this->belongsTo(Order::class); }

@@ -39,7 +39,7 @@ class RouteSecurityTest extends TestCase
     public function test_utility_urls_are_closed_to_guests(): void
     {
         foreach ($this->utilityUrls as $path) {
-            $this->get($this->tenantUrl($this->cafe, $path))->assertRedirect();
+            $this->get($this->tenantUrl($this->cafe, $path))->assertNotFound();
         }
 
         $this->getJson($this->tenantUrl($this->cafe, '/api/clear-cache'))->assertUnauthorized();
@@ -77,9 +77,9 @@ class RouteSecurityTest extends TestCase
         $this->assertNull(User::where('email', 'intruder@example.com')->first());
     }
 
-    public function test_guest_is_redirected_to_login_from_control_panel(): void
+    public function test_guest_cannot_open_the_control_panel(): void
     {
-        $this->get($this->tenantUrl($this->cafe, '/cp/dashboard'))->assertRedirect();
+        $this->get($this->tenantUrl($this->cafe, '/cp/dashboard'))->assertNotFound();
         $this->assertGuest();
     }
 
