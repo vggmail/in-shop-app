@@ -24,7 +24,8 @@ finish() {
 }
 trap finish EXIT
 
-changed() { git status --porcelain --untracked-files=no | head -20; }
+# public/build is replaced by the build of GitHub, so it may differ from the commit
+changed() { git status --porcelain --untracked-files=no -- . ':(exclude)public/build' | head -20; }
 
 check() {
     [ -f "$app/artisan" ] || fail "$app is not the folder of the app (no artisan file). Check DEPLOY_PATH."
@@ -55,6 +56,7 @@ backup() {
     (umask 077; mkdir -p "$dir")
     (umask 077; "$php" deploy/databases.php "$work/mysql.cnf" > "$dir/databases.txt" </dev/null)
     [ -s "$dir/databases.txt" ] || fail "No databases found to back up."
+    ! grep -qvE '^[A-Za-z0-9_-]+$' "$dir/databases.txt" || fail "The list of databases is not right: $(head -c 300 "$dir/databases.txt")"
     while read -r name; do
         (umask 077; "$tool" --defaults-extra-file="$work/mysql.cnf" --single-transaction --quick --skip-lock-tables "$name" </dev/null > "$dir/$name.sql")
         tail -n 3 "$dir/$name.sql" | grep -q 'Dump completed' || fail "The backup of $name is not complete."
@@ -108,11 +110,16 @@ deploy() {
 
     switching=yes
     artisan down --retry=30 || true   # an old or broken version cannot always say so
-    # shellcheck disable=SC2086
-    git checkout -q $force --detach "$commit"
     local name
+    # Aside before git touches them, so going back gets exactly these files
     for name in vendor public/build; do
         if [ -d "$app/$name" ]; then mv "$app/$name" "$work/old/$name"; fi
+    done
+    [ -n "$force" ] || git checkout -q HEAD -- public/build 2>/dev/null || true   # else the missing files stand in the way of the new commit
+    # shellcheck disable=SC2086
+    git checkout -q $force --detach "$commit"
+    for name in vendor public/build; do
+        rm -rf "${app:?}/$name"   # what git wrote there: the build of GitHub replaces it
         mv "$work/new/$name" "$app/$name"
     done
     fresh_caches

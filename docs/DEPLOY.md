@@ -1,5 +1,26 @@
 # Deployment
 
+## A new server or domain
+
+A new cPanel account gets its own database, stores and Super Admin.
+
+1. cPanel: make a database and a user with ALL PRIVILEGES, an API token, and a mail address.
+2. Terminal: `cd ~ && git clone https://github.com/vggmail/in-shop-app.git pos-app-vg`. Not inside `public_html`: `.env` could be opened from outside.
+3. cPanel → Domains: `posapp`, `retailapp` and `*`, all with the document root `pos-app-vg/public`.
+4. `cp .env.example .env`, fill it in, then `composer install --no-dev --optimize-autoloader`, `php artisan key:generate --force`, `php artisan storage:link`, `php artisan tenants:migrate`, `php artisan tenants:check-provisioner`.
+5. Make the Super Admin, then `php artisan login:links` shows the login address.
+
+Update by hand, as long as the automatic deployment below is not set up for that server. Back up the databases first when there are new migrations:
+
+```bash
+cd ~/pos-app-vg && git pull origin master && composer install --no-dev --optimize-autoloader
+php artisan tenants:migrate && php artisan optimize:clear
+```
+
+`public/build` (CSS and JS) is in git because the server has no Node. After a change of CSS, JS or Tailwind classes run `npm run build` and commit it too.
+
+## Automatic deployment
+
 `master` is staging. Every push to `master`:
 
 1. GitHub runs all tests on a clean machine with MariaDB.
@@ -12,6 +33,8 @@ Pull requests to `master` are tested, not deployed. Production gets its own bran
 Never touched on the server: `.env`, `storage` (uploads and logs) and files that git does not know.
 
 ## Setup, once
+
+The app must already run on the server ("A new server or domain" above): the deploy needs its `.env`, `APP_KEY` and tables.
 
 ### 1. Look at the server
 
@@ -36,7 +59,7 @@ On your own computer, in Git Bash. Do not use a key you already have:
 ssh-keygen -t ed25519 -f ~/.ssh/inshop_deploy -N "" -C "github deploy"
 ```
 
-In cPanel → SSH Access → Manage SSH Keys → Import Key, paste the content of `inshop_deploy.pub` (the public one), then Manage → Authorize.
+In cPanel → SSH Access → Manage SSH Keys → Import Key, paste the content of `inshop_deploy.pub` (the public one), then Manage → Authorize. If cPanel has no SSH Access page, add the line of `inshop_deploy.pub` to `~/.ssh/authorized_keys` in the cPanel Terminal (`chmod 700 ~/.ssh`, `chmod 600 ~/.ssh/authorized_keys`).
 
 Test it and save the identity of the server:
 
@@ -47,23 +70,26 @@ ssh-keyscan -p PORT HOST
 
 ### 3. Secrets on GitHub
 
-Repository → Settings → Environments → New environment → `staging`. Under "Deployment branches" allow only `master`. Then add:
+Repository → Settings → Secrets and variables → Actions. Not under Environments: on the free plan those stop working when the repository becomes private.
 
-| Environment secret | Value |
+Tab Secrets → New repository secret:
+
+| Secret | Value |
 |---|---|
 | `SSH_HOST` | Server name or IP, the same as in `ssh-keyscan` |
 | `SSH_PORT` | SSH port (22 if left out) |
 | `SSH_USER` | cPanel user |
 | `SSH_PRIVATE_KEY` | Whole content of `~/.ssh/inshop_deploy` (the private one) |
-| `SSH_KNOWN_HOSTS` | Output of `ssh-keyscan` |
+| `SSH_KNOWN_HOSTS` | Output of `ssh-keyscan`. Compare it first: `ssh-keygen -lf` must show the same fingerprint on your computer and in the cPanel Terminal |
 | `DEPLOY_PATH` | Full path of the app folder |
 
-| Environment variable | Value |
+Tab Variables → New repository variable:
+
+| Variable | Value |
 |---|---|
 | `SERVER_PHP` | Only if plain `php` is the wrong version |
-| `CHECK_URLS` | Pages to open after a deploy, with a space between: `https://posapp.ovinfinity.com https://admin.ovinfinity.com/login` |
-
-Only under Settings → Secrets and variables → Actions → Variables (for the whole repository): `PHP_VERSION`, the version of the server such as `8.3`. The tests then use the same version. Without it they use 8.1.
+| `CHECK_URLS` | Pages to open after a deploy, with a space between, for example the demo store. Only pages that open without a login and without a secret link: the repository is public, so its logs are too. Leave it out until the demo store exists |
+| `PHP_VERSION` | The version of the server, such as `8.3`. The tests then use the same version. Without it they use 8.1 |
 
 Put keys only on GitHub and in the `.env` of the server. Never in a chat, a commit or a file of the project.
 
@@ -72,11 +98,10 @@ Put keys only on GitHub and in the `.env` of the server. Never in a chat, a comm
 Check before the first deploy:
 
 ```
-APP_ENV=staging
 APP_DEBUG=false
-TENANCY_BASE_DOMAIN=ovinfinity.com
-TENANCY_CENTRAL_HOST=posapp.ovinfinity.com
-TENANCY_ADMIN_HOST=admin.ovinfinity.com
+TENANCY_BASE_DOMAIN=ovinfinity.co.in
+TENANCY_ADMIN_HOST=posapp.ovinfinity.co.in
+TENANCY_CENTRAL_HOST=retailapp.ovinfinity.co.in
 ```
 
 `APP_KEY` must stay as it is. The other settings are explained in `.env.example`.
